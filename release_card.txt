@@ -1,9 +1,3 @@
-## New Features
-
-- The Advancements tab offers the replacement and optional item picks of item-grant advancements, such as Tasha's optional features.
-- Creation and level-up fire the dnd5e advancement manager hooks and skip advancements that modules suppress.
-- Each ability card lists its skills from the system skill config.
-
 ## Bug Fixes
 
-- 6 bugs squashed
+- 7 bugs squashed

@@ -1,14 +1,9 @@
-## New Features
-
-- Creation and level-up fire the dnd5e advancement manager hooks. Advancements that modules suppress are skipped, except on multiclass level-up.
-- Each ability card lists its skills from the system skill config.
-- The Advancements tab offers the replacement and optional item picks of item-grant advancements, such as Tasha's optional features.
-
 ## Bug Fixes
 
-- A feat whose prerequisites are met by another pick at the same level-up applies correctly.
-- Average HP values, species with a single size, module-defined advancement types and missing compendium sources no longer break creation or level-up.
-- Features of a freshly picked subclass and multi-group trait choices apply correctly.
-- Level-up retries item picks dropped for unmet prerequisites. If they still fail, it stops and marks the row with an error.
-- Character creation applies picks background first, then species, then class. For drafted choices, the automatic pass applies only fixed trait grants.
-- The ability card blurb line is hidden when an ability has neither a description nor skills.
+- Clicking the final submit button more than once no longer creates a second character.
+- Deleting a pending approval page by hand unlocks the player to submit again.
+- Pending approvals no longer list a character twice when the GM is logged in on more than one client.
+- Players can create a custom background without compendium permission errors.
+- Players without permission to create actors send their character for GM approval. The wizard warns them when it opens.
+- Species descriptions no longer pull a journal page from another module that only shares the species name.
+- The final button reads Submit for Approval when the character needs GM approval.
