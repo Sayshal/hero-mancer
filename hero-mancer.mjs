@@ -9,6 +9,7 @@ import { registerApprovalChat } from './scripts/domain/approval-chat.mjs';
 import { registerApprovalReplay } from './scripts/domain/approval-replay.mjs';
 import { bootstrapApprovalJournal, recoverPendingSubmissions, registerApprovalDocumentHooks, registerApprovalSockets } from './scripts/domain/approval.mjs';
 import { computeCompatibility } from './scripts/domain/compatibility.mjs';
+import { registerCustomBackgroundQuery } from './scripts/domain/custom-background.mjs';
 import { registerLevelUpBroadcast } from './scripts/domain/level-up-broadcast.mjs';
 import { registerPendingBanner } from './scripts/domain/pending-banner.mjs';
 import { registerRejectionHandler } from './scripts/domain/rejection-handler.mjs';
@@ -103,6 +104,7 @@ Hooks.once('ready', () => {
   registerDontForgetReminders();
   registerHistoryNoteSocket();
   registerFactionSocket();
+  registerCustomBackgroundQuery();
   registerApprovalChat();
   registerApprovalDocumentHooks();
   registerApprovalReplay();

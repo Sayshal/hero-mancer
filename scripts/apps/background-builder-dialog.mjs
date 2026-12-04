@@ -1,37 +1,8 @@
 import { MODULE } from '../constants.mjs';
+import { createCustomBackground } from '../domain/custom-background.mjs';
 import { buildFeatBrowserContext, initFeatIndex } from '../domain/feat-browser.mjs';
 import { AdvancementFeatDialog } from './advancement-feat-dialog.mjs';
 import { HMDialog } from './dialog.mjs';
-
-/**
- * Get or create the unlocked world compendium that stores custom backgrounds.
- * @returns {Promise<object>} The pack collection.
- */
-async function ensureCustomPack() {
-  let pack = game.packs.get(MODULE.CUSTOM_PACK);
-  if (!pack) {
-    pack = await foundry.documents.collections.CompendiumCollection.createCompendium({
-      type: 'Item',
-      label: _loc('HEROMANCER.App.Identity.CustomBackground.PackLabel'),
-      name: 'hero-mancer-2'
-    });
-  }
-  if (pack.locked) await pack.configure({ locked: false });
-  return pack;
-}
-
-/**
- * Get or create the custom-backgrounds folder inside the pack.
- * @param {object} pack Target pack collection.
- * @returns {Promise<string>} Folder id.
- */
-async function ensureCustomFolder(pack) {
-  const name = _loc('HEROMANCER.App.Identity.CustomBackground.FolderName');
-  const existing = pack.folders.find((f) => f.name === name);
-  if (existing) return existing.id;
-  const folder = await Folder.create({ name, type: 'Item' }, { pack: pack.collection });
-  return folder.id;
-}
 
 /**
  * Resolve a tool-proficiency trait key to its base-item uuid for content-link display.
@@ -329,6 +300,7 @@ export class BackgroundBuilderDialog extends HMDialog {
     const data = this.#readForm();
     if (!data) return;
     const item = await this.#createBackground(data);
+    if (!item) return;
     this.onCreate?.(item);
     this.close();
   }
@@ -374,11 +346,9 @@ export class BackgroundBuilderDialog extends HMDialog {
    * @param {string[]} data.languages Chosen language trait keys.
    * @param {string[]} data.feats Chosen origin feat uuids.
    * @param {string} data.flavor Author flavor text appended to the description.
-   * @returns {Promise<Item>} Created Background Item.
+   * @returns {Promise<?Item>} Created Background Item, or null when creation failed.
    */
   async #createBackground({ name, abilities, skills, tools, languages, feats, flavor }) {
-    const pack = await ensureCustomPack();
-    const folder = await ensureCustomFolder(pack);
     const finalName = name || _loc('HEROMANCER.App.Identity.CustomBackground.DefaultName');
     const fixed = Object.fromEntries(Object.keys(CONFIG.DND5E.abilities).map((k) => [k, 0]));
     const locked = Object.keys(CONFIG.DND5E.abilities).filter((k) => !abilities.includes(k));
@@ -393,7 +363,6 @@ export class BackgroundBuilderDialog extends HMDialog {
     const data = {
       name: finalName,
       type: 'background',
-      folder,
       img: 'icons/skills/trades/academics-merchant-scribe.webp',
       system: {
         identifier: finalName.slugify({ strict: true }),
@@ -403,6 +372,6 @@ export class BackgroundBuilderDialog extends HMDialog {
         advancement
       }
     };
-    return Item.implementation.create(data, { pack: pack.collection });
+    return createCustomBackground(data);
   }
 }

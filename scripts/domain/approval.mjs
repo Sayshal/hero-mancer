@@ -27,6 +27,7 @@ const SUBMISSION_FLAG = 'submission';
  * @property {number} timestamp ms since epoch.
  * @property {string} payload JSON-serialized `SubmissionPayload`. Stored as a string so Foundry's schema cleaner does not walk flat-dotted equipment-draft keys into conflicting paths.
  * @property {'pending'|'approved'|'rejected'} status Resolution state.
+ * @property {string} [pageId] Pending-page id reserved at submit time so concurrent GM clients cannot create the page twice.
  * @property {string} [resolvedBy] User id of resolving GM (archive-only).
  * @property {number} [resolvedAt] ms since epoch of resolution (archive-only).
  * @property {string} [rejectionReason] Free-text reason (archive-only when rejected).
@@ -279,6 +280,7 @@ function buildFlagData(payload) {
     submitterUserName: game.user.name,
     timestamp: Date.now(),
     status: 'pending',
+    pageId: foundry.utils.randomID(),
     payload: JSON.stringify(payload ?? {})
   };
 }
@@ -300,9 +302,20 @@ async function createSubmissionPage(flagData) {
   });
   if (duplicate) return duplicate;
   const content = await buildPageBody(flagData);
-  const [page] = await journal.createEmbeddedDocuments('JournalEntryPage', [
-    { name: flagData.characterName, type: 'text', text: { content, format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML }, flags: { [MODULE.ID]: { [SUBMISSION_FLAG]: flagData } } }
-  ]);
+  const pageData = {
+    _id: flagData.pageId,
+    name: flagData.characterName,
+    type: 'text',
+    text: { content, format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
+    flags: { [MODULE.ID]: { [SUBMISSION_FLAG]: flagData } }
+  };
+  let page;
+  try {
+    [page] = await journal.createEmbeddedDocuments('JournalEntryPage', [pageData], { keepId: !!flagData.pageId });
+  } catch (err) {
+    if (flagData.pageId && journal.pages.has(flagData.pageId)) return journal.pages.get(flagData.pageId);
+    throw err;
+  }
   if (page) Hooks.callAll(MODULE.HOOKS.APPROVAL_RECEIVED, { page, flagData });
   return page ?? null;
 }
@@ -375,6 +388,7 @@ export function registerApprovalDocumentHooks() {
   Hooks.on('createJournalEntryPage', refreshIfRelevantPage);
   Hooks.on('updateJournalEntryPage', refreshIfRelevantPage);
   Hooks.on('deleteJournalEntryPage', refreshIfRelevantPage);
+  Hooks.on('deleteJournalEntryPage', releaseLockForDeletedPage);
   Hooks.on('deleteJournalEntry', refreshIfArchiveJournal);
 }
 
@@ -387,6 +401,21 @@ function refreshIfRelevantPage(page) {
   const parent = page.parent;
   if (parent !== findApprovalJournal() && parent !== findArchiveJournal()) return;
   refreshQueueBrowser();
+}
+
+/**
+ * Clear the submitter's pending lock when their pending page is deleted outside approve/reject and no other pending page of theirs remains. Active-GM-only.
+ * @param {JournalEntryPage} page Deleted page.
+ * @returns {void}
+ */
+function releaseLockForDeletedPage(page) {
+  if (!ATLAS.isPrimaryGM) return;
+  const journal = findApprovalJournal();
+  if (!journal || page.parent !== journal) return;
+  const userId = page.getFlag(MODULE.ID, SUBMISSION_FLAG)?.submitterUserId;
+  if (!userId || !game.users.get(userId)?.getFlag(MODULE.ID, MODULE.FLAGS.PENDING_SUBMISSION)) return;
+  if (journal.pages.some((p) => p.getFlag(MODULE.ID, SUBMISSION_FLAG)?.submitterUserId === userId)) return;
+  clearPendingForUser(userId);
 }
 
 /**

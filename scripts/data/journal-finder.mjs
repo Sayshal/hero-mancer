@@ -56,15 +56,18 @@ function prioritizeJournalPacks(packs, modulePrefix, sourcePack) {
  * @param {string} normalizedItemName Lowercased item name.
  * @param {?string} baseSpecies Fallback species token.
  * @param {?string} docType Source doc type.
- * @param {?string} itemUuid Used to disambiguate name-match candidates.
+ * @param {string[]} itemUuids Source item uuid plus its compendium source; used to disambiguate name-match candidates.
+ * @param {boolean} embedOnly Accept only pages that embed the source item; name matches alone are rejected.
  * @returns {Promise<?object>} Match descriptor or null.
  */
-async function searchSingleCompendium(pack, normalizedItemName, baseSpecies, docType, itemUuid) {
+async function searchSingleCompendium(pack, normalizedItemName, baseSpecies, docType, itemUuids, embedOnly) {
   const index = await pack.getIndex({ fields: ['pages'] });
-  for (const entry of index) {
-    const entryName = entry.name?.toLowerCase();
-    if (entryName === normalizedItemName) return { uuid: entry.uuid, kind: 'entry-name', pageCount: entry.pages?.length ?? 0 };
-    if (baseSpecies && entryName === baseSpecies) return { uuid: entry.uuid, kind: 'entry-name-species', pageCount: entry.pages?.length ?? 0 };
+  if (!embedOnly) {
+    for (const entry of index) {
+      const entryName = entry.name?.toLowerCase();
+      if (entryName === normalizedItemName) return { uuid: entry.uuid, kind: 'entry-name', pageCount: entry.pages?.length ?? 0 };
+      if (baseSpecies && entryName === baseSpecies) return { uuid: entry.uuid, kind: 'entry-name-species', pageCount: entry.pages?.length ?? 0 };
+    }
   }
   const candidates = [];
   for (const entry of index) {
@@ -76,7 +79,8 @@ async function searchSingleCompendium(pack, normalizedItemName, baseSpecies, doc
     }
   }
   if (!candidates.length) return null;
-  const bestEmbed = await findBestEmbedMatch(candidates, itemUuid);
+  const bestEmbed = await findBestEmbedMatch(candidates, itemUuids);
+  if (embedOnly) return bestEmbed?.kind === 'page-embed-match' ? bestEmbed : null;
   if (bestEmbed) return bestEmbed;
   const typed = candidates.find((c) => c.pageType === docType);
   if (typed) return { uuid: typed.uuid, kind: 'page-typed', pageType: typed.pageType, parentEntry: typed.parentEntry, parentPageCount: typed.parentPageCount };
@@ -88,22 +92,21 @@ async function searchSingleCompendium(pack, normalizedItemName, baseSpecies, doc
 /**
  * Pick best candidate by scanning page content for `@Embed` signals.
  * @param {Array<object>} candidates Match candidates.
- * @param {?string} itemUuid Source item uuid.
+ * @param {string[]} itemUuids Source item uuid plus its compendium source.
  * @returns {Promise<?object>} Best match or null.
  */
-async function findBestEmbedMatch(candidates, itemUuid) {
+async function findBestEmbedMatch(candidates, itemUuids) {
   const entryDocs = new Map();
   for (const c of candidates) {
     if (entryDocs.has(c.entryUuid)) continue;
     const entryDoc = await fromUuid(c.entryUuid);
     if (entryDoc?.pages?.size) entryDocs.set(c.entryUuid, entryDoc);
   }
-  if (itemUuid) {
-    for (const entryDoc of entryDocs.values()) {
-      for (const p of entryDoc.pages.contents) {
-        const content = p.text?.content ?? '';
-        if (content.includes(`@Embed[${itemUuid}`)) return { uuid: p.uuid, kind: 'page-embed-match', pageType: p.type, parentEntry: entryDoc.name, parentPageCount: entryDoc.pages.size };
-      }
+  for (const entryDoc of entryDocs.values()) {
+    for (const p of entryDoc.pages.contents) {
+      const content = p.text?.content ?? '';
+      if (itemUuids.some((uuid) => content.includes(`@Embed[${uuid}`)))
+        return { uuid: p.uuid, kind: 'page-embed-match', pageType: p.type, parentEntry: entryDoc.name, parentPageCount: entryDoc.pages.size };
     }
   }
   if (candidates.length > 1) {
@@ -126,20 +129,21 @@ async function findBestEmbedMatch(candidates, itemUuid) {
  * Search prioritized journal packs; returns first match.
  * @param {object[]} packs Journal packs.
  * @param {string} itemName Item name.
- * @param {?string} itemUuid Source item uuid.
+ * @param {string[]} itemUuids Source item uuid, then its compendium source when imported; the last entry decides the originating package.
  * @param {?string} baseSpecies Fallback species token.
  * @param {?object} sourcePack Source item pack.
  * @param {?string} docType Source doc type.
  * @returns {Promise<?string>} Matched page uuid or null.
  */
-async function searchCompendiumsForPage(packs, itemName, itemUuid, baseSpecies, sourcePack, docType) {
+async function searchCompendiumsForPage(packs, itemName, itemUuids, baseSpecies, sourcePack, docType) {
   if (!packs?.length || !itemName) return null;
   const normalized = itemName.toLowerCase();
-  const modulePrefix = foundry.utils.parseUuid(itemUuid)?.collection?.metadata?.packageName ?? null;
+  const modulePrefix = foundry.utils.parseUuid(itemUuids.at(-1))?.collection?.metadata?.packageName ?? null;
   const prioritized = prioritizeJournalPacks(packs, modulePrefix, sourcePack);
   ATLAS.log(3, `[journal-finder] searching "${itemName}" — source=${sourcePack?.metadata.name}, candidates=[${prioritized.map((p) => p.metadata.name).join(', ')}]`);
   for (const pack of prioritized) {
-    const match = await searchSingleCompendium(pack, normalized, baseSpecies, docType, itemUuid);
+    const embedOnly = !!modulePrefix && pack.metadata.packageName !== modulePrefix;
+    const match = await searchSingleCompendium(pack, normalized, baseSpecies, docType, itemUuids, embedOnly);
     if (!match) continue;
     ATLAS.log(3, `[journal-finder] matched "${itemName}" → ${match.uuid} (kind=${match.kind}, pack=${pack.metadata.name})`);
     return match.uuid;
@@ -160,7 +164,8 @@ export async function findRelatedJournalPage(doc) {
   const subtype = doc.system?.type?.subtype?.toLowerCase() || null;
   const baseSpecies = subtype ?? fallbackSpeciesFromName(doc.name);
   const sourcePack = doc.pack ? game.packs.get(doc.pack) : null;
-  const result = await searchCompendiumsForPage(journalPacks, doc.name, doc.uuid, baseSpecies, sourcePack, doc.type);
+  const itemUuids = [doc.uuid, doc._stats?.compendiumSource].filter(Boolean);
+  const result = await searchCompendiumsForPage(journalPacks, doc.name, itemUuids, baseSpecies, sourcePack, doc.type);
   journalLookupCache.set(doc.uuid, result);
   return result;
 }

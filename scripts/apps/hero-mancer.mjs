@@ -244,6 +244,9 @@ export class HeroMancer extends HMDialog {
   /** @type {boolean} Skip the unsaved-changes prompt in `_preClose`. */
   #confirmCloseBypass = false;
 
+  /** @type {boolean} True while a submit is in flight, so repeat clicks cannot create a second actor. */
+  #submitting = false;
+
   /** @type {{search:string, subtype:string, rules:string, book:string, action:string, qualify:boolean, grantsAsi:boolean, grantsSpell:boolean}} Feat-browser filter state. */
   #featBrowserFilters = { search: '', subtype: 'all', rules: 'all', book: 'all', action: 'all', qualify: false, grantsAsi: false, grantsSpell: false };
 
@@ -449,7 +452,7 @@ export class HeroMancer extends HMDialog {
     return {
       ...context,
       title,
-      requireApproval: false,
+      requireApproval: this.#mode === 'creation' && !reviewMode && this.#needsApproval(),
       reviewMode,
       draftView,
       pendingSubmission: reviewMode || draftView ? null : pendingSubmission,
@@ -980,6 +983,19 @@ export class HeroMancer extends HMDialog {
     if (this.#draftViewUser) this.#blockEditing();
     if (this.#reviewMode || this.#resumeSeed) this.#restoreFromReviewPayload();
     else this.#restoreDraft(this.#draftViewUser ?? game.user);
+    const approvalSetting = game.settings.get(MODULE.ID, MODULE.SETTINGS.REQUIRE_APPROVAL_FOR_PLAYERS);
+    if (this.#mode === 'creation' && !this.#reviewMode && !this.#draftViewUser && this.#needsApproval() && !approvalSetting) {
+      ui.notifications.warn('HEROMANCER.Wizard.NoActorPermission', { localize: true });
+    }
+  }
+
+  /**
+   * Whether a creation submit routes to the GM approval queue: players always do when the setting is on, or when they cannot create actors.
+   * @returns {boolean} True when the submit becomes an approval request.
+   */
+  #needsApproval() {
+    if (game.user.isGM) return false;
+    return game.settings.get(MODULE.ID, MODULE.SETTINGS.REQUIRE_APPROVAL_FOR_PLAYERS) || !game.user.can('ACTOR_CREATE');
   }
 
   /** Swallow every click and keystroke that would edit the form, leaving tab navigation, links, and scrolling. */
@@ -2925,6 +2941,20 @@ export class HeroMancer extends HMDialog {
    * @param {object} _formData Collected form data.
    */
   static async #formHandler(_event, _form, _formData) {
+    if (this.#submitting) return;
+    this.#submitting = true;
+    try {
+      await this.#submit();
+    } finally {
+      this.#submitting = false;
+    }
+  }
+
+  /**
+   * Validate and run the submit for the current mode.
+   * @returns {Promise<void>}
+   */
+  async #submit() {
     const validation = validateWizard(this.element, this.#mode, this.#effectiveAbilityScores());
     if (!validation.valid && !(await this.#confirmIncompleteSubmit(validation))) return;
     if (this.fsm.can(MODULE.WIZARD.EVENTS.SUBMIT)) this.fsm.send(MODULE.WIZARD.EVENTS.SUBMIT);
@@ -2971,8 +3001,7 @@ export class HeroMancer extends HMDialog {
         await this.close();
         return;
       }
-      const useApproval = !game.user.isGM && game.settings.get(MODULE.ID, MODULE.SETTINGS.REQUIRE_APPROVAL_FOR_PLAYERS);
-      if (useApproval) {
+      if (this.#needsApproval()) {
         await submitForApproval(payload);
         this.#advanceToPending();
         ui.notifications.info('HEROMANCER.Approval.SubmittedToast', { localize: true });

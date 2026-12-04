@@ -8,6 +8,9 @@ export function registerSubmissionLock() {
   Hooks.on(MODULE.HOOKS.APPROVAL_SUBMITTED, onSubmitted);
   Hooks.on(MODULE.HOOKS.APPROVAL_APPROVED, onResolved);
   Hooks.on(MODULE.HOOKS.APPROVAL_REJECTED, onResolved);
+  Hooks.on('updateUser', (user, changes) => {
+    if (user.isSelf && MODULE.FLAGS.PENDING_SUBMISSION in (changes.flags?.[MODULE.ID] ?? {})) rerenderWizard();
+  });
 }
 
 /**
@@ -19,22 +22,20 @@ export function getPendingSubmission() {
 }
 
 /**
- * Persist the submitter's full submission on their own user flag, then re-render any open wizard.
+ * Persist the submitter's full submission on their own user flag.
  * @param {{flagData: object}} payload Approval submission hook payload.
  * @returns {Promise<void>}
  */
 async function onSubmitted({ flagData }) {
   await game.user.setFlag(MODULE.ID, MODULE.FLAGS.PENDING_SUBMISSION, flagData ?? { timestamp: Date.now() });
-  rerenderWizard();
 }
 
 /**
- * Clear the current user's pending submission, then re-render any open wizard.
+ * Clear the current user's pending submission.
  * @returns {Promise<void>}
  */
 async function onResolved() {
   await game.user.unsetFlag(MODULE.ID, MODULE.FLAGS.PENDING_SUBMISSION);
-  rerenderWizard();
 }
 
 /**

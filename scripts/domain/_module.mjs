@@ -7,6 +7,7 @@ export * from './character-art.mjs';
 export * from './character.mjs';
 export * from './compare.mjs';
 export * from './compatibility.mjs';
+export * from './custom-background.mjs';
 export * from './equipment-gold.mjs';
 export * from './equipment-parser.mjs';
 export * from './equipment-shop.mjs';
