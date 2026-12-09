@@ -411,7 +411,6 @@ function itemChoiceTile(row) {
   };
   if (spec.open || spec.canBrowse) {
     tile.browseDone = spec.open && selected.length >= spec.effectiveCount;
-    tile.browseFull = selected.length >= spec.effectiveCount;
     tile.browse = JSON.stringify({
       name: inputName,
       max: spec.effectiveCount,

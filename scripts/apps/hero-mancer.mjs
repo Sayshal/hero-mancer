@@ -3253,11 +3253,8 @@ export class HeroMancer extends HMDialog {
     const cfg = JSON.parse(target.dataset.browse || '{}');
     const input = target.closest('.hm-advancement-tile')?.querySelector(`input[name="${CSS.escape(cfg.name)}"]`);
     if (!input) return;
-    const current = input.value.split(',').filter(Boolean);
-    if (cfg.max && current.length >= cfg.max) {
-      ui.notifications.warn('HEROMANCER.App.Advancements.BrowseMax', { localize: true });
-      return;
-    }
+    let current = input.value.split(',').filter(Boolean);
+    if (cfg.max && current.length >= cfg.max) current = [];
     const featureLevel = cfg.featureLevel || getEffectiveStartingLevel(this.#readStartDraftMapped());
     const filters = { locked: { additional: {}, documentClass: 'Item', exclusive: true } };
     filters.locked.types = cfg.type ? new Set([cfg.type]) : CONFIG.DND5E.advancementTypes.ItemChoice.documentClass.VALID_TYPES;

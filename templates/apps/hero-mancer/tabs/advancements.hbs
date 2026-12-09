@@ -139,13 +139,11 @@
                         </span>
                         {{#if tile.picker}}
                           {{#if tile.browse}}
-                            {{#unless tile.browseFull}}
-                              <span class="hm-advancement-asi-undo" role="button" tabindex="0" data-action="browseAdvancementItems"
-                                data-browse="{{tile.browse}}" data-tooltip
-                                aria-label="{{localize 'DND5E.CompendiumBrowser.Action.Open'}}">
-                                <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-                              </span>
-                            {{/unless}}
+                            <span class="hm-advancement-asi-undo" role="button" tabindex="0" data-action="browseAdvancementItems"
+                              data-browse="{{tile.browse}}" data-tooltip
+                              aria-label="{{localize 'DND5E.CompendiumBrowser.Action.Open'}}">
+                              <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                            </span>
                           {{/if}}
                         {{/if}}
                       </span>
