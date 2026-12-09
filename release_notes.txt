@@ -1,9 +1,4 @@
 ## Bug Fixes
 
-- Clicking the final submit button more than once no longer creates a second character.
-- Deleting a pending approval page by hand unlocks the player to submit again.
-- Pending approvals no longer list a character twice when the GM is logged in on more than one client.
-- Players can create a custom background without compendium permission errors.
-- Players without permission to create actors send their character for GM approval. The wizard warns them when it opens.
-- Species descriptions no longer pull a journal page from another module that only shares the species name.
-- The final button reads Submit for Approval when the character needs GM approval.
+- Browsing the compendium from a full fixed-list item choice replaces its current picks.
+- Fixed-list item choices that allow drops keep the compendium browse button after all picks are made.
