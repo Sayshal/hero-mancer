@@ -209,12 +209,16 @@ export class BackgroundBuilderDialog extends HMDialog {
     li.className = 'hm-bg-feat-line';
     const uuid = toolItemUuid(key);
     const doc = uuid ? await fromUuid(uuid) : null;
-    const label = doc ? doc.toAnchor().outerHTML : `<span>${foundry.utils.escapeHTML(dnd5e.documents.Trait.keyLabel(key) ?? key)}</span>`;
-    li.innerHTML = `
-    ${label}
-      <a class="hm-bg-remove" role="button" tabindex="0" data-bg-remove data-key="${key}" aria-label="${_loc('ATLAS.Common.Remove')}">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-      </a>`;
+    const label = doc ? doc.toAnchor() : Object.assign(document.createElement('span'), { textContent: dnd5e.documents.Trait.keyLabel(key) ?? key });
+    const remove = document.createElement('a');
+    remove.className = 'hm-bg-remove';
+    remove.setAttribute('role', 'button');
+    remove.tabIndex = 0;
+    remove.dataset.bgRemove = '';
+    remove.dataset.key = key;
+    remove.setAttribute('aria-label', _loc('ATLAS.Common.Remove'));
+    remove.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+    li.append(label, remove);
     return li;
   }
 

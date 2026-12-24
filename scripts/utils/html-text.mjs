@@ -27,14 +27,27 @@ export function stripNoiseParenthetical(name, { sourceBook } = {}) {
 }
 
 /**
+ * Remove HTML tags, repeating until none remain so nested fragments cannot reassemble into a tag.
+ * @param {string} text Source string.
+ * @returns {string} Tag-free text.
+ */
+function stripTags(text) {
+  let result = text;
+  let prev;
+  do {
+    prev = result;
+    result = result.replace(/<[^>]+>/g, '');
+  } while (result !== prev);
+  return result;
+}
+
+/**
  * Strip HTML tags from a string. Foundry's `cleanHTML` sanitizes, `escapeHTML` escapes — neither returns plain text.
  * @param {?string} raw Source string (may contain tags).
  * @returns {string} Tag-free text.
  */
 export function stripHtml(raw) {
-  return String(raw ?? '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
+  return stripTags(String(raw ?? '')).trim();
 }
 
 /**
@@ -61,9 +74,7 @@ export function shortDescription(system) {
   const value = system?.description?.value;
   const raw = system?.description?.short || firstProseParagraph(value) || '';
   if (!raw) return '';
-  const stripped = raw
-    .replace(/@UUID\[[^\]]+\]\{([^}]+)\}/g, '$1')
-    .replace(/<[^>]+>/g, '')
+  const stripped = stripTags(raw.replace(/@UUID\[[^\]]+\]\{([^}]+)\}/g, '$1'))
     .replace(/\s+/g, ' ')
     .trim();
   return stripped.length > 240 ? `${stripped.slice(0, 237).trimEnd()}…` : stripped;
@@ -84,10 +95,7 @@ export function firstProseParagraph(html) {
       .replace(/^<p[^>]*>/i, '')
       .replace(/<\/p>$/i, '')
       .trim();
-    const refOnly = inner
-      .replace(/@(?:Embed|UUID)\[[^\]]+\](?:\{[^}]+\})?/g, '')
-      .replace(/<[^>]+>/g, '')
-      .trim();
+    const refOnly = stripTags(inner.replace(/@(?:Embed|UUID)\[[^\]]+\](?:\{[^}]+\})?/g, '')).trim();
     if (!refOnly) continue;
     firstNonRef ||= inner;
     if (/^<strong>[^<]*:\s*<\/strong>/i.test(inner)) continue;

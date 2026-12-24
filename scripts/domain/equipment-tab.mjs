@@ -3,6 +3,7 @@ import { bucketForCategoryType, bucketForLinked, bucketLabel } from './equipment
 import { goldForOrOption, isModernRules, parseStartingGold } from './equipment-gold.mjs';
 import { parseStartingEquipment } from './equipment-parser.mjs';
 import { buildBonusGoldContext, buildShopContext, formatCurrency, getShopItem, initShopIndex, toGold, valueOfItem } from './equipment-shop.mjs';
+import { stripHtml } from '../utils/html-text.mjs';
 import { collectProficiencies, filterByProficiency, flattenProficiencies, getCategoryOptions, initLookup } from './quartermaster.mjs';
 
 /**
@@ -623,17 +624,6 @@ function shortBundleLabel(contents, pickers, max = 5, charLimit = 70) {
  */
 function bundleTooltipHtml(contents, pickers) {
   return Handlebars.partials.hmEquipmentBundleTooltip({ contents, pickers }).trim();
-}
-
-/**
- * Strip HTML tags from an enriched label string for use as plain tile text.
- * @param {string} raw Enriched HTML.
- * @returns {string} Plain-text label.
- */
-function stripHtml(raw) {
-  return String(raw ?? '')
-    .replace(/<[^>]*>/g, '')
-    .trim();
 }
 
 /**
