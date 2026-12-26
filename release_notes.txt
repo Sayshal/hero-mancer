@@ -1,4 +1,14 @@
+## New Features
+
+- Clicking a picked feat in the feat browser removes it from the feat choice.
+- Feat choice tiles show a "Reset Choice" button once a feat is picked.
+- Feat choices on the Advancements tab, such as 2024 Fighting Style or Human Versatile, open in the feat browser. The list is limited to the feat type the choice allows, plus any options the feature itself lists.
+- Feats listed by the feature itself are shown first in a feat choice and tagged "Suggested".
+- Other item choices with a preset list keep the picker drawer. It shows a large "Open Compendium Browser" button when the choice allows picks from outside the list.
+- The feat browser hides filters that cannot narrow a feat choice's list.
+- The feat browser stays open until all picks for a feat choice are made.
+- The Feat exclusion list can also exclude class features and other non-feat features.
+
 ## Bug Fixes
 
-- Browsing the compendium from a full fixed-list item choice replaces its current picks.
-- Fixed-list item choices that allow drops keep the compendium browse button after all picks are made.
+- Item choices no longer offer excluded items, and existing picks are kept. Excluded items are hidden in the picker drawer and feat browser, and locked with an "Excluded by the GM" tooltip in the Compendium Browser.
