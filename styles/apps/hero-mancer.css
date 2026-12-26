@@ -484,7 +484,7 @@
   color: var(--hero-mancer-accent);
 }
 
-.hm-tile-head > [data-action='browseAdvancementItems'] {
+.hm-tile-head > [role='button'][data-action] {
   z-index: 1;
   position: relative;
   pointer-events: auto;

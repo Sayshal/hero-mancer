@@ -108,7 +108,6 @@ export class FeatBrowser {
   #layoutInline() {
     if (!this.inlineBar) return;
     const groups = Array.from(this.inlineBar.querySelectorAll('[data-inline-group]'));
-    if (!groups.length) return;
     this.inlineBar.hidden = false;
     for (const g of groups) g.hidden = false;
     const gap = parseFloat(getComputedStyle(this.inlineBar).columnGap) || 0;
@@ -123,6 +122,8 @@ export class FeatBrowser {
       if (section) section.hidden = !overflowed;
     }
     this.inlineBar.hidden = groups.every((g) => g.hidden);
+    const menu = this.root.querySelector('[data-feat-browser-filter-menu]');
+    menu.hidden = !menu.querySelector('.hm-feat-browser-filter-section:not([hidden])');
   }
 
   /**

@@ -22,7 +22,7 @@ import { createCharacter } from '../domain/character.mjs';
 import * as compare from '../domain/compare.mjs';
 import { buildEquipmentReview } from '../domain/equipment-review.mjs';
 import { buildEquipmentContext, extractEquipmentTraitLinks } from '../domain/equipment-tab.mjs';
-import { buildFeatBrowserContext, initFeatIndex, itemPrereqsMet, readItemPrereqs } from '../domain/feat-browser.mjs';
+import { buildFeatBrowserContext, initFeatIndex, itemPrereqsMet, loadFeatEntries, readItemPrereqs } from '../domain/feat-browser.mjs';
 import { buildFinalizeContext } from '../domain/finalize-tab.mjs';
 import { buildHpContext, computeHpBonus, hpBonusRollData, parseHitDie, readLockedRolls } from '../domain/hp-tab.mjs';
 import { buildIdentityContext, lookupSelectionName, preloadIdentityDocs, rosterSlotId } from '../domain/identity-tab.mjs';
@@ -103,7 +103,7 @@ const SETTING_PARTS = {
   [MODULE.SETTINGS.BONUS_GOLD_FORMULA]: ['equipment'],
   [MODULE.SETTINGS.REFUND_UNCHOSEN_GOLD]: ['equipment'],
   [MODULE.SETTINGS.CUSTOM_FOCUS_ITEMS]: ['equipment'],
-  [MODULE.SETTINGS.EXCLUSION_LIST]: ['identity', 'equipment'],
+  [MODULE.SETTINGS.EXCLUSION_LIST]: ['identity', 'equipment', 'advancements'],
   [MODULE.SETTINGS.ALLOW_PLAYER_LEVEL_OVERRIDE]: ['start'],
   [MODULE.SETTINGS.ENABLE_RANDOMIZE]: ['start'],
   [MODULE.SETTINGS.ENABLE_PLAYER_CUSTOMIZATION]: ['start'],
@@ -199,7 +199,7 @@ export class HeroMancer extends HMDialog {
   /** @type {object} Per-render cache of shared docs/state. */
   #shared = {};
 
-  /** @type {?{characterLevel:number, identifiers:Set<string>}} Last advancements-part projection, kept across partial renders for the feat browser. */
+  /** @type {?{characterLevel:number, identifiers:Set<string>, owned:Set<string>}} Last advancements-part projection, kept across partial renders for the feat browser. */
   #featProjection = null;
 
   /** @type {boolean} Defer the advancements re-render until the picker drawer closes. */
@@ -549,7 +549,7 @@ export class HeroMancer extends HMDialog {
           characterLevel,
           equipmentTraitLinks: extractEquipmentTraitLinks(this.#readEquipmentDraft())
         });
-        this.#featProjection = { characterLevel: totalCharLevel, identifiers: advancementsContext.projected?.identifiers ?? null };
+        this.#featProjection = { characterLevel: totalCharLevel, identifiers: advancementsContext.projected?.identifiers ?? null, owned: advancementsContext.projected?.owned ?? new Set() };
         return Object.assign(context, advancementsContext);
       }
       case 'finalize': {
@@ -1622,14 +1622,76 @@ export class HeroMancer extends HMDialog {
       buildContext: () =>
         buildFeatBrowserContext({ actor: this.#actor, characterLevel: totalCharLevel, scope: { advKey, level, label: '' }, pickedUuid, filters: this.#featBrowserFilters, identifiers }),
       filters: this.#featBrowserFilters,
-      hiddenInput: hidden,
-      onCommit: () => {
+      onCommit: (uuid) => {
+        const live = this.element.querySelector(`input[data-advancement-hidden][name="${CSS.escape(hidden.name)}"]`);
+        if (!live) return;
+        live.value = JSON.stringify({ type: 'feat', assignments: {}, feat: uuid });
+        live.dispatchEvent(new Event('change', { bubbles: true }));
         this.render({ parts: ['advancements', 'hp'] });
         this.#refreshHud();
       }
     });
-    const rect = this.element.getBoundingClientRect();
-    dialog.render({ force: true, position: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } });
+    this.#renderOverWizard(dialog);
+  }
+
+  /**
+   * Open the feat browser for an ItemChoice of real feats, locked to the choice's subtype.
+   * @param {object} cfg Browse config from the tile.
+   * @param {string} cfg.name Pick input name.
+   * @param {number} cfg.max Maximum picks.
+   * @param {string} cfg.subtype Feat subtype, or empty for any.
+   * @param {number} cfg.featureLevel Level the feature is gained at; 0 means character level.
+   * @param {string[]} cfg.pool Uuids the feature suggests.
+   * @returns {Promise<void>}
+   */
+  async #openFeatChoice({ name, max, subtype, featureLevel, pool }) {
+    const liveInput = () => this.element.querySelector(`input[name="${CSS.escape(name)}"]`);
+    const readPicks = () => new Set(liveInput()?.value.split(',').filter(Boolean));
+    const excluded = documentLoader.excludedUuids();
+    const suggested = (await loadFeatEntries(pool)).filter((entry) => !excluded.has(entry.uuid));
+    const preselected = await loadFeatEntries([...readPicks()]);
+    const taken = this.#featProjection.owned.difference(readPicks());
+    const filters = {};
+    const dialog = new AdvancementFeatDialog({
+      keepOpen: true,
+      filters,
+      buildContext: () => {
+        const { characterLevel, identifiers } = this.#featProjection;
+        const choice = { subtype, suggested, preselected, picked: readPicks(), taken };
+        return buildFeatBrowserContext({ actor: this.#actor, characterLevel: featureLevel || characterLevel, filters, identifiers, choice });
+      },
+      onCommit: async (uuid) => {
+        const input = liveInput();
+        if (!input) return;
+        const picks = readPicks();
+        if (!picks.delete(uuid)) {
+          if (max === 1) picks.clear();
+          if (picks.size >= max) {
+            ui.notifications.warn('HEROMANCER.App.Advancements.BrowseMax', { localize: true });
+            return;
+          }
+          picks.add(uuid);
+        }
+        input.value = [...picks].join(',');
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        if (picks.size >= max) {
+          dialog.close();
+          return;
+        }
+        await this.render({ parts: ['advancements'] });
+        dialog.render();
+      }
+    });
+    this.#renderOverWizard(dialog);
+  }
+
+  /**
+   * Render a dialog covering the wizard window.
+   * @param {AdvancementFeatDialog} dialog Dialog to render.
+   */
+  #renderOverWizard(dialog) {
+    const { left, top, width, height } = this.element.getBoundingClientRect();
+    dialog.render({ force: true, position: { left, top, width, height } });
   }
 
   /** Reconcile advancement picker inputs after a re-render, dropping any selection no longer offered as an option (Foundry preserves the stale form value otherwise). */
@@ -1665,11 +1727,11 @@ export class HeroMancer extends HMDialog {
     this.element.dataset.advChoosersWired = '1';
     this.element.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      const browse = ev.target.closest?.('.hm-advancement-tile [role="button"][data-action="browseAdvancementItems"]');
-      if (!browse) return;
+      const control = ev.target.closest?.('.hm-advancement-tile [role="button"][data-action]');
+      if (!control) return;
       ev.preventDefault();
       ev.stopPropagation();
-      browse.click();
+      control.click();
     });
     this.element.addEventListener('change', (ev) => {
       const t = ev.target;
@@ -3242,16 +3304,21 @@ export class HeroMancer extends HMDialog {
   }
 
   /**
-   * Open the dnd5e CompendiumBrowser for an ItemChoice that allows drops.
+   * Open the browser for an ItemChoice that allows drops: the feat browser for real feats, the dnd5e CompendiumBrowser otherwise.
    * @this {HeroMancer}
    * @param {PointerEvent} event Pointer event.
-   * @param {HTMLElement} target Element carrying `data-browse` (the tile, or a browse button inside a pool picker tile).
+   * @param {HTMLElement} target Element carrying `data-browse` (the tile, a browse button inside a pool picker tile, or the drawer browse button).
    * @returns {Promise<void>}
    */
   static async #onBrowseAdvancementItems(event, target) {
     event.stopImmediatePropagation();
     const cfg = JSON.parse(target.dataset.browse || '{}');
-    const input = target.closest('.hm-advancement-tile')?.querySelector(`input[name="${CSS.escape(cfg.name)}"]`);
+    if (cfg.feats) {
+      await this.#openFeatChoice(cfg);
+      return;
+    }
+    const inputSelector = `input[name="${CSS.escape(cfg.name)}"]`;
+    const input = (target.closest('.hm-advancement-tile') ?? this.element).querySelector(inputSelector);
     if (!input) return;
     let current = input.value.split(',').filter(Boolean);
     if (cfg.max && current.length >= cfg.max) current = [];
@@ -3273,22 +3340,26 @@ export class HeroMancer extends HMDialog {
         break;
     }
     const projectedIdentifiers = new Set(cfg.identifiers ?? []);
+    const excluded = documentLoader.excludedUuids();
     const validate = (item) => {
       const results = item.system.validatePrerequisites?.({ actor: this.#actor, level: featureLevel });
       const itemsResult = results?.get('items');
       if (itemsResult?.valid === false && itemPrereqsMet(readItemPrereqs(item), projectedIdentifiers)) itemsResult.valid = true;
-      return results;
+      if (!excluded.has(item.uuid)) return results;
+      return (results ?? new Map()).set('excluded', { label: _loc('HEROMANCER.App.Advancements.Excluded'), valid: false });
     };
     const prerequisites = { enforce: true, fullDocuments: true, validate };
     const result = await dnd5e.applications.CompendiumBrowser.select({ filters, prerequisites, selection: { min: 1, max: cfg.max - current.length } });
     if (!result?.size) return;
+    const liveInput = this.element.querySelector(inputSelector);
+    if (!liveInput) return;
     const merged = [...new Set([...current, ...result])].slice(0, cfg.max);
-    input.value = merged.join(',');
-    input.dispatchEvent(new Event('change', { bubbles: true }));
+    liveInput.value = merged.join(',');
+    liveInput.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   /**
-   * Clear an open-browse choice selection so it can be re-picked.
+   * Clear a browsed choice's selection so it can be re-picked.
    * @param {PointerEvent} _event Pointer event.
    * @param {HTMLElement} target Undo button carrying `data-action="choiceUndo"`.
    */

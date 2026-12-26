@@ -51,14 +51,18 @@
       {{/each}}
     {{/inline}}
     {{#*inline "featGrantsToggles"}}
-      <label class="hm-feat-browser-qualify">
-        <input type="checkbox" data-feat-browser-grants-asi {{#if filters.grantsAsi}}checked{{/if}}>
-        <span>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.GrantsASIOnly'}}</span>
-      </label>
-      <label class="hm-feat-browser-qualify">
-        <input type="checkbox" data-feat-browser-grants-spell {{#if filters.grantsSpell}}checked{{/if}}>
-        <span>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.GrantsSpellOnly'}}</span>
-      </label>
+      {{#if showGrantsAsi}}
+        <label class="hm-feat-browser-qualify">
+          <input type="checkbox" data-feat-browser-grants-asi {{#if filters.grantsAsi}}checked{{/if}}>
+          <span>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.GrantsASIOnly'}}</span>
+        </label>
+      {{/if}}
+      {{#if showGrantsSpell}}
+        <label class="hm-feat-browser-qualify">
+          <input type="checkbox" data-feat-browser-grants-spell {{#if filters.grantsSpell}}checked{{/if}}>
+          <span>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.GrantsSpellOnly'}}</span>
+        </label>
+      {{/if}}
       {{#if supportsQualifying}}
         <label class="hm-feat-browser-qualify">
           <input type="checkbox" data-feat-browser-qualify {{#if filters.qualify}}checked{{/if}}>
@@ -103,11 +107,13 @@
               <div class="hm-feat-browser-filter-group" role="group">{{> featAbilityChips}}</div>
             </section>
           {{/if}}
-          <section class="hm-feat-browser-filter-section" data-popover-section="grants" hidden>
-            <span class="hm-feat-browser-filter-section-title">{{localize
-              'HEROMANCER.App.Advancements.FeatBrowser.SectionGrants'}}</span>
-            {{> featGrantsToggles}}
-          </section>
+          {{#if showGrants}}
+            <section class="hm-feat-browser-filter-section" data-popover-section="grants" hidden>
+              <span class="hm-feat-browser-filter-section-title">{{localize
+                'HEROMANCER.App.Advancements.FeatBrowser.SectionGrants'}}</span>
+              {{> featGrantsToggles}}
+            </section>
+          {{/if}}
           {{#if bookOptions.length}}
             <section class="hm-feat-browser-filter-section hm-feat-browser-filter-section-sources">
               <span class="hm-feat-browser-filter-section-title">{{localize
@@ -157,10 +163,12 @@
             <div class="hm-feat-browser-filter-group" role="group">{{> featAbilityChips}}</div>
           </fieldset>
         {{/if}}
-        <fieldset class="hm-feat-browser-inline-group" data-inline-group="grants">
-          <legend>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.SectionGrants'}}</legend>
-          <div class="hm-feat-browser-filter-group" role="group">{{> featGrantsToggles}}</div>
-        </fieldset>
+        {{#if showGrants}}
+          <fieldset class="hm-feat-browser-inline-group" data-inline-group="grants">
+            <legend>{{localize 'HEROMANCER.App.Advancements.FeatBrowser.SectionGrants'}}</legend>
+            <div class="hm-feat-browser-filter-group" role="group">{{> featGrantsToggles}}</div>
+          </fieldset>
+        {{/if}}
       </div>
     </header>
 

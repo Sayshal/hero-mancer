@@ -34,6 +34,7 @@ export class EquipmentDetailPanel {
     this.searchInput = root.querySelector('[data-detail-search]');
     this.list = root.querySelector('[data-detail-list]');
     this.emptyEl = root.querySelector('[data-detail-empty]');
+    this.browseBtn = root.querySelector('[data-detail-browse]');
     this.scope = root.closest('form') ?? document.body;
     this.activeName = null;
     this.activeTrigger = null;
@@ -112,6 +113,10 @@ export class EquipmentDetailPanel {
       this.close();
       return;
     }
+    if (e.target.closest('[data-detail-browse]')) {
+      this.close();
+      return;
+    }
     const opt = e.target.closest('[data-detail-option]');
     if (opt) {
       e.preventDefault();
@@ -152,6 +157,10 @@ export class EquipmentDetailPanel {
     this.activeMax = max;
     this.activeLabel = trig.dataset.pickerLabel ?? '';
     this.activeOrigins = origins;
+    if (this.browseBtn && trig.dataset.pickerBrowse) {
+      this.browseBtn.dataset.browse = trig.dataset.pickerBrowse;
+      this.browseBtn.hidden = false;
+    }
     const currentValues = max > 1 ? (input.value ? input.value.split(',').filter(Boolean) : []) : input.value;
     this.#refreshMultiTitle(Array.isArray(currentValues) ? currentValues.length : 0);
     this.searchInput.value = '';
@@ -471,6 +480,7 @@ export class EquipmentDetailPanel {
     this.activeMax = null;
     this.activeLabel = null;
     this.activeOrigins = null;
+    if (this.browseBtn) this.browseBtn.hidden = true;
   }
 
   /**

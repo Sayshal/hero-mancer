@@ -12,6 +12,11 @@
     <input type="search" class="hm-detail-panel-search-input" data-detail-search autocomplete="off" spellcheck="false"
       aria-label="{{localize 'HEROMANCER.App.Equipment.DetailSearchLabel'}}">
   </div>
+  <button type="button" class="hm-detail-option-btn hm-detail-panel-browse" data-detail-browse
+    data-action="browseAdvancementItems" hidden>
+    <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+    <span class="hm-detail-option-label">{{localize 'DND5E.CompendiumBrowser.Action.Open'}}</span>
+  </button>
   <ul class="hm-detail-panel-list" data-detail-list role="listbox"></ul>
   <p class="hm-detail-panel-empty" data-detail-empty hidden>{{localize 'HEROMANCER.App.Equipment.DetailEmpty'}}</p>
 </aside>

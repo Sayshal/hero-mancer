@@ -238,16 +238,12 @@ export class BackgroundBuilderDialog extends HMDialog {
   /** Open the shared feat browser; it stays open so several feats can be added, and closes once the limit is reached. */
   #openFeatPicker() {
     if (this.#feats.size >= this.#limits.featCount) return;
-    const hidden = document.createElement('input');
-    hidden.type = 'hidden';
     const dialog = new AdvancementFeatDialog({
       keepOpen: true,
       buildContext: () => buildFeatBrowserContext({ filters: this.#featFilters }),
       filters: this.#featFilters,
-      hiddenInput: hidden,
-      onCommit: async () => {
-        const uuid = JSON.parse(hidden.value || '{}').feat;
-        if (!uuid || this.#feats.has(uuid)) return;
+      onCommit: async (uuid) => {
+        if (this.#feats.has(uuid)) return;
         const doc = await fromUuid(uuid);
         if (!doc) return;
         this.#feats.set(uuid, doc);

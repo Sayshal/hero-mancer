@@ -1,3 +1,4 @@
+import { excludedUuids } from '../data/document-loader.mjs';
 import { safeEnrichHTML, stripNoiseParenthetical } from '../utils/html-text.mjs';
 import { buildAdvancementRows, buildOwnedItemRows, expandNestedRows, featGrantMissing, grantedUuids } from './advancement-chooser.mjs';
 import { advancementFieldName } from './advancement-draft.mjs';
@@ -281,7 +282,7 @@ function needsItemChoiceAbility(spec) {
  * @returns {boolean} True when the row is unsatisfiable.
  */
 function specHasNoOptions(spec) {
-  if (spec.kind === 'item-choice') return !spec.open && !spec.canBrowse && spec.count > 0 && (spec.slots ?? []).every((slot) => !slot.combo.options.length);
+  if (spec.kind === 'item-choice') return !spec.open && !spec.allowDrops && spec.count > 0 && spec.pool.length < spec.effectiveCount;
   if (spec.kind === 'trait') return spec.count > 0 && !(spec.fullOptions ?? []).length;
   return false;
 }
@@ -378,7 +379,7 @@ function grantPickTile(row, suffix, uuids, max) {
 }
 
 /**
- * Build an ItemChoice tile: an inline picker for a fixed pool (plus a browse button when drops are allowed), or a CompendiumBrowser browse trigger for an open choice.
+ * Build an ItemChoice tile: a feat browser trigger for real feats, an inline picker for a fixed pool (plus a browse button when drops are allowed), or a CompendiumBrowser browse trigger for an open choice.
  * @param {object} row Parent row.
  * @returns {object} Tile context.
  */
@@ -409,7 +410,12 @@ function itemChoiceTile(row) {
     inputName,
     inputValue: selected.join(',')
   };
-  if (spec.open || spec.canBrowse) {
+  if (spec.featBrowser) {
+    tile.canUndo = selected.length > 0;
+    tile.browse = JSON.stringify({ name: inputName, feats: true, max: spec.effectiveCount, subtype: spec.restrictionSubtype, featureLevel: spec.featureLevel, pool: spec.pool });
+    return tile;
+  }
+  if (spec.open || spec.allowDrops) {
     tile.browseDone = spec.open && selected.length >= spec.effectiveCount;
     tile.browse = JSON.stringify({
       name: inputName,
@@ -934,13 +940,13 @@ function isRowDone(spec) {
 }
 
 /**
- * Drop ItemChoice pool entries failing a level or non-repeatable-owned check, retaining item-prerequisite entries for the picker to reveal on selection, and tag each kept entry with its prerequisite metadata.
+ * Drop ItemChoice pool entries failing a level, exclusion or non-repeatable-owned check, retaining item-prerequisite entries for the picker to reveal on selection, and tag each kept entry with its prerequisite metadata.
  * @param {object} row Row record with `spec.kind === 'item-choice'`.
  * @returns {Promise<void>}
  */
 async function filterItemChoicePool(row) {
   const spec = row.spec;
-  if (!spec.pool?.length) return;
+  if (!spec.pool?.length || spec.featBrowser) return;
   const { identifiers, owned } = row.projected ?? { identifiers: new Set(), owned: new Set() };
   const docs = await Promise.all(spec.pool.map((uuid) => fromUuid(uuid)));
   const indexByUuid = new Map(spec.pool.map((uuid, i) => [uuid, i]));
@@ -951,12 +957,14 @@ async function filterItemChoicePool(row) {
   };
   const kept = new Set((spec.selected ?? []).filter((uuid) => !indexByUuid.has(uuid) || meetsStatic(indexByUuid.get(uuid))));
   spec.selected = [...kept];
+  const excluded = excludedUuids();
   spec.pool = spec.pool.filter((uuid, i) => {
     if (kept.has(uuid)) return true;
-    if (!meetsStatic(i)) return false;
+    if (!meetsStatic(i) || excluded.has(docs[i]?.uuid ?? uuid)) return false;
     const pre = docs[i]?.system?.prerequisites;
     return !(pre && !pre.repeatable && owned.has(uuid));
   });
+  if (!spec.pool.length && spec.allowDrops) spec.open = true;
   const selectedIdentifiers = new Set();
   for (const uuid of spec.selected) {
     const id = docs[indexByUuid.get(uuid)]?.identifier;
@@ -999,7 +1007,6 @@ async function decorateSpec(row) {
   switch (row.spec.kind) {
     case 'item-choice':
       await filterItemChoicePool(row);
-      row.spec.slots = buildItemChoiceSlots(row);
       break;
     case 'trait':
       await decorateTraitSpec(row);
@@ -1023,38 +1030,6 @@ async function flagFeatPrereqs(row) {
   const reqItems = readItemPrereqs(await fromUuid(spec.feat));
   if (itemPrereqsMet(reqItems, row.projected?.identifiers ?? new Set())) return;
   spec.featPrereqMissing = _loc('HEROMANCER.App.Advancements.FeatBrowser.PrereqItemWarning', { items: formatItemPrereqs(reqItems) });
-}
-
-/**
- * Build per-slot combobox contexts for an ItemChoice row, filtering each slot's pool against sibling picks when uniqueness is required.
- * @param {object} row Row record from `buildAdvancementRows` with `spec.kind === 'item-choice'`.
- * @returns {Array<{idx:number, combo:object}>} One slot per `spec.count`.
- */
-function buildItemChoiceSlots(row) {
-  const spec = row.spec;
-  const allOptions = itemChoiceOptions(spec);
-  const ownSelected = new Set(spec.selected ?? []);
-  const externalItems = new Set([...(row.draftPicks?.itemUuids ?? [])].filter((uuid) => !ownSelected.has(uuid)));
-  const slots = [];
-  const count = Math.max(0, spec.effectiveCount);
-  for (let i = 0; i < count; i++) {
-    const selected = spec.selected[i] ?? '';
-    const exclude = new Set([...externalItems, ...spec.selected.filter((v, j) => v && j !== i)]);
-    const options = allOptions.filter((o) => o.value === selected || !exclude.has(o.value));
-    slots.push({
-      idx: i,
-      displayIdx: i + 1,
-      combo: {
-        id: `adv-item-${row.advancementKey}-${row.level}-${i}`,
-        name: `adv-combo.${row.advancementKey}.${row.level}.${i}`,
-        value: selected,
-        placeholder: _loc('HEROMANCER.App.Advancements.ItemChoicePlaceholder'),
-        searchable: true,
-        options
-      }
-    });
-  }
-  return slots;
 }
 
 /**

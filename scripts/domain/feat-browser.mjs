@@ -1,4 +1,4 @@
-import { MODULE } from '../constants.mjs';
+import { excludedUuids } from '../data/document-loader.mjs';
 import { safeEnrichHTML, stripNoiseParenthetical } from '../utils/html-text.mjs';
 import * as compare from './compare.mjs';
 
@@ -39,7 +39,7 @@ export function initFeatIndex({ force = false } = {}) {
   if (state.promise && !force) return state.promise;
   state.promise = (async () => {
     state.cache.clear();
-    const excluded = new Set((game.settings.get(MODULE.ID, MODULE.SETTINGS.EXCLUSION_LIST) ?? {}).feat ?? []);
+    const excluded = excludedUuids('feat');
     const results = await CompendiumBrowser.fetch(Item, { types: new Set(['feat']), indexFields: new Set(INDEX_FIELDS) });
     const jobs = [];
     for (const entry of results) {
@@ -60,6 +60,25 @@ export function clearFeatIndex() {
   state.cache.clear();
   state.ready = false;
   state.promise = null;
+}
+
+/**
+ * Resolve uuids to feat entries, building the ones the feat index doesn't hold.
+ * @param {string[]} uuids Feat uuids.
+ * @returns {Promise<FeatEntry[]>} Entries that resolve.
+ */
+export async function loadFeatEntries(uuids) {
+  await initFeatIndex();
+  const entries = await Promise.all(
+    uuids.map(async (uuid) => {
+      const doc = await fromUuid(uuid);
+      if (!doc || state.cache.has(doc.uuid)) return state.cache.get(doc?.uuid);
+      const normalized = normalizeEntry(doc);
+      await hydrateEntry(doc, normalized);
+      return normalized;
+    })
+  );
+  return entries.filter(Boolean);
 }
 
 /**
@@ -159,6 +178,26 @@ function deriveGrantsSpell(advancement, activities) {
 }
 
 /**
+ * @typedef {object} FeatChoice Locked feat choice behind an ItemChoice advancement.
+ * @property {string} subtype Feat subtype the list is limited to, or empty for any.
+ * @property {FeatEntry[]} suggested Pool entries, listed first.
+ * @property {FeatEntry[]} preselected Picks made before the browser opened.
+ * @property {Set<string>} picked Current pick uuids.
+ * @property {Set<string>} taken Uuids the character gains elsewhere.
+ */
+
+/**
+ * Feats a locked choice offers: indexed feats of its subtype plus its pool and current picks, minus non-repeatable feats gained elsewhere.
+ * @param {FeatChoice} choice Locked choice.
+ * @returns {FeatEntry[]} Offered entries.
+ */
+function choiceEntries({ subtype, suggested, preselected, picked, taken }) {
+  const indexed = [...state.cache.values()].filter((entry) => !subtype || entry.subtype === subtype);
+  const entries = new Set([...suggested, ...preselected.filter((entry) => picked.has(entry.uuid)), ...indexed]);
+  return [...entries].filter((entry) => picked.has(entry.uuid) || entry.repeatable || !taken.has(entry.uuid));
+}
+
+/**
  * Build the feat-browser sub-tab context.
  * @param {object} args Context args.
  * @param {?object} [args.actor] Target actor in level-up mode.
@@ -168,9 +207,10 @@ function deriveGrantsSpell(advancement, activities) {
  * @param {?string} [args.pickedUuid] Currently picked feat uuid.
  * @param {?object} [args.filters] Persisted filter state.
  * @param {?Set<string>} [args.identifiers] Projected item identifiers; item prerequisites are only checked when provided.
+ * @param {?FeatChoice} [args.choice] Locked choice that limits the list; filters that can't narrow it are dropped.
  * @returns {object} Sub-tab context.
  */
-export function buildFeatBrowserContext({ actor = null, classDoc = null, characterLevel = 1, scope = null, pickedUuid = null, filters = null, identifiers = null } = {}) {
+export function buildFeatBrowserContext({ actor = null, classDoc = null, characterLevel = 1, scope = null, pickedUuid = null, filters = null, identifiers = null, choice = null } = {}) {
   void classDoc;
   const subtypeMap = CONFIG.DND5E.featureTypes?.feat?.subtypes ?? {};
   const activeSubtype = filters?.subtype ?? 'all';
@@ -178,13 +218,15 @@ export function buildFeatBrowserContext({ actor = null, classDoc = null, charact
   const activeBook = filters?.book ?? 'all';
   const activeAction = filters?.action ?? 'all';
   const activeAbility = filters?.ability ?? 'all';
+  const suggestedUuids = new Set(choice?.suggested.map((entry) => entry.uuid));
   const feats = [];
   const rulesSet = new Set();
   const bookSet = new Set();
   const subtypeSet = new Set();
   const actionSet = new Set();
   const abilitySet = new Set();
-  for (const entry of state.cache.values()) {
+  for (const entry of choice ? choiceEntries(choice) : state.cache.values()) {
+    const isPicked = choice ? choice.picked.has(entry.uuid) : pickedUuid && entry.uuid === pickedUuid;
     const qualifies = qualifiesForFeat(entry, { actor, characterLevel, identifiers });
     const levelGated = (entry.prereqLevel ?? 0) > characterLevel;
     const itemGated = !!identifiers && !itemPrereqsMet(entry.reqItems, identifiers);
@@ -202,8 +244,9 @@ export function buildFeatBrowserContext({ actor = null, classDoc = null, charact
       qualifies,
       levelGated,
       itemGated,
-      locked: levelGated || itemGated,
-      isPicked: pickedUuid && entry.uuid === pickedUuid,
+      locked: (levelGated || itemGated) && !(choice && isPicked),
+      isPicked,
+      isSuggested: suggestedUuids.has(entry.uuid),
       isPinned,
       pinTooltip: _loc(isPinned ? 'HEROMANCER.Compare.Unpin' : 'HEROMANCER.Compare.Pin'),
       grantsSpellTooltip: entry.grantsSpell ? _loc('HEROMANCER.App.Advancements.FeatBrowser.GrantsSpellTooltip') : null,
@@ -215,7 +258,12 @@ export function buildFeatBrowserContext({ actor = null, classDoc = null, charact
     for (const bucket of entry.actionBuckets) actionSet.add(bucket);
     for (const ability of entry.abilityIncreases) abilitySet.add(ability);
   }
-  feats.sort((a, b) => a.name.localeCompare(b.name));
+  feats.sort((a, b) => b.isSuggested - a.isSuggested || a.name.localeCompare(b.name));
+  const splits = (matches) => !choice || (feats.some(matches) && !feats.every(matches));
+  const narrowing = (options, matches) => (options.some((option) => splits((feat) => matches(feat, option.value))) ? options : []);
+  const showGrantsAsi = splits((feat) => feat.hasASI);
+  const showGrantsSpell = splits((feat) => feat.grantsSpell);
+  const supportsQualifying = !!actor && splits((feat) => feat.qualifies);
   const pinCount = compare.pinCount('feat');
   const subtypes = Object.entries(subtypeMap)
     .filter(([value]) => subtypeSet.has(value))
@@ -233,12 +281,15 @@ export function buildFeatBrowserContext({ actor = null, classDoc = null, charact
     hasFeats: feats.length > 0,
     scope,
     pickedUuid: pickedUuid ?? null,
-    supportsQualifying: !!actor,
-    subtypes,
-    rulesOptions,
-    bookOptions,
-    actionOptions,
-    abilityOptions,
+    supportsQualifying,
+    showGrantsAsi,
+    showGrantsSpell,
+    showGrants: showGrantsAsi || showGrantsSpell || supportsQualifying,
+    subtypes: choice?.subtype ? [] : narrowing(subtypes, (feat, subtype) => feat.subtype === subtype),
+    rulesOptions: narrowing(rulesOptions, (feat, rules) => feat.rules === rules),
+    bookOptions: narrowing(bookOptions, (feat, book) => feat.book === book),
+    actionOptions: narrowing(actionOptions, (feat, action) => feat.actionBuckets.has(action)),
+    abilityOptions: narrowing(abilityOptions, (feat, ability) => feat.abilityIncreases.has(ability)),
     feats,
     filters: filters ?? { search: '', subtype: 'all', rules: 'all', book: 'all', action: 'all', ability: 'all', qualify: false, grantsAsi: false, grantsSpell: false },
     allFilterActive: activeSubtype === 'all',

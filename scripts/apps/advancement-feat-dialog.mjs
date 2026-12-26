@@ -1,6 +1,7 @@
 import { FeatBrowser } from '../components/feat-browser.mjs';
 import { MODULE } from '../constants.mjs';
 import * as compare from '../domain/compare.mjs';
+import { initFeatIndex } from '../domain/feat-browser.mjs';
 import { CompareDialog } from './compare-dialog.mjs';
 import { HMDialog } from './dialog.mjs';
 
@@ -25,16 +26,14 @@ export class AdvancementFeatDialog extends HMDialog {
    * @param {object} args Dialog inputs.
    * @param {Function} args.buildContext Builds a fresh feat-browser context (called on every render).
    * @param {object} args.filters Shared filter state (mutated on user interaction).
-   * @param {HTMLInputElement} args.hiddenInput Row's serialized-pick hidden input.
-   * @param {Function} [args.onCommit] Optional callback after commit.
+   * @param {Function} args.onCommit Callback given the picked feat uuid.
    * @param {boolean} [args.keepOpen] Stay open after a pick so several feats can be chosen in one session.
    * @param {object} [options] AppV2 options.
    */
-  constructor({ buildContext, filters, hiddenInput, onCommit, keepOpen = false }, options = {}) {
+  constructor({ buildContext, filters, onCommit, keepOpen = false }, options = {}) {
     super(options);
     this.buildContext = buildContext;
     this.filters = filters;
-    this.hiddenInput = hiddenInput;
     this.onCommit = onCommit;
     this.keepOpen = keepOpen;
   }
@@ -45,6 +44,7 @@ export class AdvancementFeatDialog extends HMDialog {
   /** @inheritdoc */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
+    await initFeatIndex();
     return { ...context, featBrowser: this.buildContext() };
   }
 
@@ -106,7 +106,7 @@ export class AdvancementFeatDialog extends HMDialog {
   }
 
   /**
-   * Commit a feat pick: write `{type: 'feat', feat: uuid}` to the row's hidden input + close.
+   * Commit a feat pick and close, unless the dialog stays open for more.
    * @this {AdvancementFeatDialog}
    * @param {PointerEvent} _event Click event.
    * @param {HTMLElement} target Action element carrying `data-uuid`.
@@ -119,9 +119,7 @@ export class AdvancementFeatDialog extends HMDialog {
       ui.notifications.warn('HEROMANCER.App.Advancements.FeatBrowser.PrereqBlocked', { localize: true, format: { name: target.dataset.name, requirements: target.dataset.gated } });
       return;
     }
-    this.hiddenInput.value = JSON.stringify({ type: 'feat', assignments: {}, feat: uuid });
-    this.hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
-    this.onCommit?.();
+    this.onCommit(uuid);
     if (!this.keepOpen) this.close();
   }
 

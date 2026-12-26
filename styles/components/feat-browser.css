@@ -319,6 +319,7 @@
   color: var(--hero-mancer-warn-fg, var(--hero-mancer-accent));
 }
 
+.hm-feat-browser-tile-chip.is-suggested,
 .hm-feat-browser-tile-chip.is-grants-spell {
   gap: 0.25rem;
   display: inline-flex;

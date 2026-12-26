@@ -8,6 +8,8 @@
       <span class="hm-feat-browser-tile-name" data-item-link data-uuid="{{uuid}}" role="button"
         tabindex="0">{{name}}</span>
       <div class="hm-feat-browser-tile-meta">
+        {{#if isSuggested}}<span class="hm-feat-browser-tile-chip is-suggested">{{localize
+              'HEROMANCER.App.Advancements.FeatBrowser.Suggested'}}</span>{{/if}}
         {{#if subtypeLabel}}<span class="hm-feat-browser-tile-chip is-subtype">{{subtypeLabel}}</span>{{/if}}
         {{#if book}}<span class="hm-feat-browser-tile-chip is-book" data-tooltip
             aria-label="{{bookTooltip}}">{{book}}</span>{{/if}}

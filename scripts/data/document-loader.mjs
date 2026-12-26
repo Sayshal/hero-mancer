@@ -70,13 +70,23 @@ function isSidekickEntry(entry) {
 }
 
 /**
+ * Uuids on the GM exclusion list.
+ * @param {string} [bucket] Exclusion bucket; every bucket when omitted.
+ * @returns {Set<string>} Excluded compendium uuids.
+ */
+export function excludedUuids(bucket) {
+  const list = game.settings.get(MODULE.ID, MODULE.SETTINGS.EXCLUSION_LIST) ?? {};
+  return new Set(bucket ? list[bucket] : Object.values(list).flat());
+}
+
+/**
  * Reindex documents of `type` via dnd5e's CompendiumBrowser and cache the resulting entry list.
  * @param {string} type Foundry Item subtype (`race`, `class`, `background`, `subclass`, `feat`).
  * @returns {Promise<{entries: DocEntry[]}>} Cached entries.
  */
 export async function reindex(type) {
   const results = await CompendiumBrowser.fetch(Item, { types: new Set([type]), indexFields: new Set(INDEX_FIELDS) });
-  const exclusionList = new Set((game.settings.get(MODULE.ID, MODULE.SETTINGS.EXCLUSION_LIST) ?? {})[type] ?? []);
+  const exclusionList = excludedUuids(type);
   const trimSource = game.settings.get(MODULE.ID, MODULE.SETTINGS.TRIM_SOURCE_PARENTHETICAL);
   const entries = [];
   for (const raw of results) {

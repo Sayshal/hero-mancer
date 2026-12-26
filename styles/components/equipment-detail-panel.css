@@ -240,6 +240,22 @@
   white-space: nowrap;
 }
 
+.hero-mancer .hm-detail-panel .hm-detail-panel-browse {
+  flex-shrink: 0;
+  justify-content: center;
+  border: 0.0625rem dashed var(--hero-mancer-accent);
+  color: var(--hero-mancer-accent);
+  text-align: center;
+}
+
+.hero-mancer .hm-detail-panel .hm-detail-panel-browse[hidden] {
+  display: none;
+}
+
+.hm-detail-panel-browse .hm-detail-option-label {
+  flex: none;
+}
+
 .hm-detail-panel-empty {
   color: var(--hero-mancer-fg-muted);
   font-style: italic;

@@ -491,8 +491,8 @@ function itemChoiceSpec(adv, level, value, _context) {
     abilityLocked: level > Math.min(...Object.keys(cfg.choices ?? {}).map(Number))
   };
   spec.open = !pool.length && !!(cfg.type || spec.allowDrops);
-  spec.canBrowse = spec.allowDrops && pool.length > 0;
-  if (spec.open || spec.canBrowse) {
+  spec.featBrowser = spec.allowDrops && cfg.type === 'feat' && cfg.restriction?.type === 'feat';
+  if (spec.open || spec.allowDrops) {
     const restriction = cfg.restriction ?? {};
     spec.restrictionType = cfg.type ?? null;
     spec.restrictionCategory = restriction.type || '';
