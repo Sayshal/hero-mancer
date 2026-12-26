@@ -1,8 +1,8 @@
 # Hero Mancer
 
-Because rolling up a character shouldn't eat the whole first session.
+![Hero Mancer 2](https://wiki.3deathsaves.com/hero-mancer/banner.png)
 
-![The Hero Mancer creation wizard](https://wiki.3deathsaves.com/hero-mancer/hero.png)
+Because rolling up a character shouldn't eat the whole first session.
 
 ![GitHub release](https://img.shields.io/github/v/release/Sayshal/hero-mancer?style=for-the-badge)
 ![GitHub Downloads (specific asset, all releases)](<https://img.shields.io/github/downloads/Sayshal/hero-mancer/module.zip?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white&logoSize=auto&label=Downloads%20(Total)&color=ff144f>)
@@ -14,6 +14,8 @@ Because rolling up a character shouldn't eat the whole first session.
 **[Read the Wiki](https://wiki.3deathsaves.com/hero-mancer/)** for the full walkthrough, settings reference, and API docs.
 
 ---
+
+![The Hero Mancer creation wizard](https://wiki.3deathsaves.com/hero-mancer/hero.png)
 
 ## What You Get
 
