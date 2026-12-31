@@ -42,13 +42,17 @@ export const HeroMancerAPI = {
   },
 
   /**
-   * Open the Hero Mancer wizard on behalf of a specific player (GM-only).
+   * Open the Hero Mancer wizard on the GM's client with a player already assigned (GM-only).
    * @param {string} userId Target user ID.
    * @returns {Promise<void>}
    */
   async openWizardForPlayer(userId) {
-    void userId;
-    throw new Error('openWizardForPlayer is not yet implemented.');
+    const user = game.users.get(userId);
+    if (!game.user.isGM || !user || user.isGM) {
+      ATLAS.log(2, `openWizardForPlayer needs a GM caller and a player's user id, got "${userId}".`);
+      return;
+    }
+    await launchWizard({ player: user.id, playerColor: user.color.css, playerPronouns: user.pronouns });
   },
 
   /**

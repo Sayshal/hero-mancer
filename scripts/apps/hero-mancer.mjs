@@ -1171,6 +1171,8 @@ export class HeroMancer extends HMDialog {
     delete rest['abilities.method'];
     delete rest.__mfPool;
     delete rest.__mfRerollsUsed;
+    const { player, playerColor, playerPronouns } = this.#seed;
+    if (player && rest.player !== player) Object.assign(rest, { player, 'player-color': playerColor, 'player-pronouns': playerPronouns });
     for (const key of Object.keys(rest)) if (key.startsWith('identity.')) delete rest[key];
     const applied = applyDraft(rest, this.element);
     const identitySeed = HeroMancer.#extractIdentityDraft(draft);
