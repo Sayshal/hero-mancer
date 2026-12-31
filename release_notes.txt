@@ -1,14 +1,16 @@
-## New Features
-
-- Clicking a picked feat in the feat browser removes it from the feat choice.
-- Feat choice tiles show a "Reset Choice" button once a feat is picked.
-- Feat choices on the Advancements tab, such as 2024 Fighting Style or Human Versatile, open in the feat browser. The list is limited to the feat type the choice allows, plus any options the feature itself lists.
-- Feats listed by the feature itself are shown first in a feat choice and tagged "Suggested".
-- Other item choices with a preset list keep the picker drawer. It shows a large "Open Compendium Browser" button when the choice allows picks from outside the list.
-- The feat browser hides filters that cannot narrow a feat choice's list.
-- The feat browser stays open until all picks for a feat choice are made.
-- The Feat exclusion list can also exclude class features and other non-feat features.
-
 ## Bug Fixes
 
-- Item choices no longer offer excluded items, and existing picks are kept. Excluded items are hidden in the picker drawer and feat browser, and locked with an "Excluded by the GM" tooltip in the Compendium Browser.
+- After a second rejection, the "Previous Submission Rejected" banner shows the newest reason.
+- Creating, approving or leveling up a character no longer freezes Foundry for the whole process.
+- In level-up mode, the side panel shows the character's actual armor class, initiative, speed, senses and saves, including worn armor.
+- In level-up mode, the side panel shows the hit point maximum set by hand on the character.
+- The "Character Created" chat card shows the new character's actual initiative, speed, senses and saves.
+- The "Previous Submission Rejected" banner goes away when the player resubmits or closes Hero Mancer.
+- The Allowed Hit Point Methods setting calls the rolled method "Manual Roll".
+- The egg button in the sidebar, the "Create with Hero Mancer 2" option, the loading splash and the tooltip on equipment packs show their theme colors.
+- The Hit Points tab shows the maximum set by hand on the character as the total when leveling up, labeled "Maximum Override".
+- The Level Up button glows steadily instead of pulsing when the player's device is set to reduce motion.
+- The Level Up button on a player's character sheet glows for the player when a level up is pending.
+- The side panel shows the Speed row during character creation.
+- The side panel updates while the level-up window is open when the character, its items or its effects change.
+- The side panel's armor class counts the armor and shields selected on the Equipment tab during character creation, including those inside an equipment pack.
