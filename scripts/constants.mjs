@@ -187,7 +187,7 @@ const ASSETS = {};
 const LINKS = {
   PATREON: 'https://www.patreon.com/3deathsaves',
   KOFI: 'https://ko-fi.com/sayshal',
-  DISCORD: 'https://discord.gg/PzzUwU9gdz',
+  DISCORD: 'https://3deathsaves.com/discord',
   GITHUB: 'https://github.com/Sayshal/hero-mancer',
   BUGS: 'https://github.com/Sayshal/hero-mancer/issues'
 };
