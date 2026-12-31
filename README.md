@@ -9,7 +9,7 @@ Because rolling up a character shouldn't eat the whole first session.
 
 ![Foundry Version](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fversion%3Fstyle%3Dfor-the-badge%26url%3Dhttps%3A%2F%2Fgithub.com%2FSayshal%2Fhero-mancer%2Freleases%2Flatest%2Fdownload%2Fmodule.json)
 ![D&D5E Version](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fsystem%3FnameType%3Dfoundry%26showVersion%3D1%26style%3Dfor-the-badge%26url%3Dhttps%3A%2F%2Fgithub.com%2FSayshal%2Fhero-mancer%2Freleases%2Flatest%2Fdownload%2Fmodule.json)
-[![Discord](https://dcbadge.limes.pink/api/server/PzzUwU9gdz)](https://discord.gg/PzzUwU9gdz)
+[![Discord](https://dcbadge.limes.pink/api/server/PzzUwU9gdz)](https://3deathsaves.com/discord)
 
 **[Read the Wiki](https://wiki.3deathsaves.com/hero-mancer/)** for the full walkthrough, settings reference, and API docs.
 
@@ -86,4 +86,4 @@ Find **Hero Mancer** in Foundry's Module Browser, or paste this manifest URL:
 https://github.com/Sayshal/hero-mancer/releases/latest/download/module.json
 ```
 
-Questions? Ideas? Join us on [Discord](https://discord.gg/PzzUwU9gdz) or check the [Wiki](https://wiki.3deathsaves.com/hero-mancer/).
+Questions? Ideas? Join us on [Discord](https://3deathsaves.com/discord) or check the [Wiki](https://wiki.3deathsaves.com/hero-mancer/).
