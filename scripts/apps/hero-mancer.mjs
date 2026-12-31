@@ -18,7 +18,7 @@ import { approveSubmissionAfterEdit, decodePayload, promptRejectionReason, rejec
 import { buildBiographyContext } from '../domain/biography-tab.mjs';
 import { syncFactionLimit } from '../domain/factions.mjs';
 import { pickArt } from '../domain/character-art.mjs';
-import { createCharacter } from '../domain/character.mjs';
+import { collectEquipmentPicks, createCharacter } from '../domain/character.mjs';
 import * as compare from '../domain/compare.mjs';
 import { buildEquipmentReview } from '../domain/equipment-review.mjs';
 import { buildEquipmentContext, extractEquipmentTraitLinks } from '../domain/equipment-tab.mjs';
@@ -253,8 +253,8 @@ export class HeroMancer extends HMDialog {
   /** @type {SidebarHud} Sidebar HUD instance. */
   #hud = new SidebarHud();
 
-  /** @type {?object} Last-built equipment shop context. */
-  #shopContext = null;
+  /** @type {?object} Last-built equipment tab context. */
+  #equipmentContext = null;
 
   /** @type {{sort:string, filters:Set<string>, search:string}} Persisted shop controls. */
   #shopState = { sort: 'name-asc', filters: new Set(['all']), search: '' };
@@ -513,7 +513,8 @@ export class HeroMancer extends HMDialog {
             mode: this.#mode,
             rerollPolicy: { allowRerolls: game.settings.get(MODULE.ID, MODULE.SETTINGS.ALLOW_REROLLS), maxRerollAttempts: game.settings.get(MODULE.ID, MODULE.SETTINGS.MAX_REROLL_ATTEMPTS) },
             l1MaxDie: game.settings.get(MODULE.ID, MODULE.SETTINGS.HP_L1_MAX_DIE),
-            hpBonus
+            hpBonus,
+            manualMax: this.#actor?._source.system.attributes.hp.max
           })
         );
       }
@@ -525,7 +526,7 @@ export class HeroMancer extends HMDialog {
           speciesDoc: await this.#identityDoc('species'),
           draft: this.#readEquipmentDraft()
         });
-        this.#shopContext = equipmentContext.shop ?? null;
+        this.#equipmentContext = equipmentContext;
         return Object.assign(context, equipmentContext, { equipmentSubTab });
       }
       case 'biography':
@@ -1014,17 +1015,22 @@ export class HeroMancer extends HMDialog {
   #attachHud() {
     this.#hud.destroy();
     this.#hud = new SidebarHud();
-    this.#hud.attach(this.element).then(() => this.#refreshHud());
+    this.#hud.attach(this.element).then(() => this.refreshHud());
   }
 
   /** Push the latest snapshot to the HUD, debounced so rapid keystrokes coalesce. */
-  #refreshHud() {
+  refreshHud() {
     if (!this.element || !this.#hasRendered) return;
     if (this.#hudTimer) clearTimeout(this.#hudTimer);
     this.#hudTimer = setTimeout(async () => {
       this.#hudTimer = null;
       try {
-        const snapshot = await buildHudSnapshot(this.element, this.#shared, { shopContext: this.#shopContext, mode: this.#mode, actor: this.#actor });
+        const snapshot = await buildHudSnapshot(this.element, this.#shared, {
+          shopContext: this.#equipmentContext?.shop,
+          equipmentPicks: collectEquipmentPicks({ equipmentContext: this.#equipmentContext, draft: this.#readEquipmentDraft() }),
+          mode: this.#mode,
+          actor: this.#actor
+        });
         this.#hud.update(snapshot);
       } catch (err) {
         ATLAS.log(2, 'HUD update failed:', err);
@@ -1486,7 +1492,7 @@ export class HeroMancer extends HMDialog {
     this.#wireHpMethod();
     this.#refreshMulticlassPrereqChips();
     this.#refreshValidation();
-    this.#refreshHud();
+    this.refreshHud();
     this.#syncFooterNav();
   }
 
@@ -1572,7 +1578,7 @@ export class HeroMancer extends HMDialog {
         hidden.value = '';
         hidden.dispatchEvent(new Event('change', { bubbles: true }));
         this.render({ parts: ['advancements', 'hp'] });
-        this.#refreshHud();
+        this.refreshHud();
       }
     });
   }
@@ -1597,7 +1603,7 @@ export class HeroMancer extends HMDialog {
       hiddenInput: hidden,
       onCommit: () => {
         this.render({ parts: ['advancements', 'hp'] });
-        this.#refreshHud();
+        this.refreshHud();
       }
     });
     dialog.render({ force: true });
@@ -1628,7 +1634,7 @@ export class HeroMancer extends HMDialog {
         live.value = JSON.stringify({ type: 'feat', assignments: {}, feat: uuid });
         live.dispatchEvent(new Event('change', { bubbles: true }));
         this.render({ parts: ['advancements', 'hp'] });
-        this.#refreshHud();
+        this.refreshHud();
       }
     });
     this.#renderOverWizard(dialog);
@@ -1972,11 +1978,11 @@ export class HeroMancer extends HMDialog {
     this.element.dataset.validationWired = '1';
     this.element.addEventListener('change', () => {
       this.#refreshValidation();
-      this.#refreshHud();
+      this.refreshHud();
     });
     this.element.addEventListener('input', () => {
       this.#refreshValidation();
-      this.#refreshHud();
+      this.refreshHud();
     });
   }
 
@@ -2711,7 +2717,7 @@ export class HeroMancer extends HMDialog {
       await roll.toMessage({ flavor, speaker });
     }
     this.render({ parts: ['hp'] });
-    this.#refreshHud();
+    this.refreshHud();
   }
 
   /**

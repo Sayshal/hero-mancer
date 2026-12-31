@@ -87,7 +87,7 @@ export function advancementLevels(adv) {
 }
 
 /**
- * Apply an advancement through the actor's current instance of it, then reset the actor so later reads see the result.
+ * Apply an advancement through the actor's current instance of it, reset the actor so later reads see the result, then let a visible page repaint.
  * @param {object} actor Actor (or clone) that owns the advancement.
  * @param {object} adv Advancement to apply; re-resolved by item and advancement id.
  * @param {number} level Level to apply at.
@@ -99,6 +99,7 @@ export async function applyAdvancement(actor, adv, level, data, options = {}) {
   const current = actor.items.get(adv.item.id)?.advancement.byId[adv.id] ?? adv;
   await current.apply(level, data, options);
   actor.reset();
+  if (!document.hidden) await new Promise((resolve) => setTimeout(resolve));
   return current;
 }
 

@@ -343,7 +343,7 @@ export class SettingsPanel extends HMDialog {
       ctx.methods = [
         { key: 'average', label: 'HEROMANCER.Settings.HPMethod.Choices.average', checked: v.average !== false },
         { key: 'max', label: 'HEROMANCER.Settings.HPMethod.Choices.max', checked: v.max !== false },
-        { key: 'manual', label: 'ATLAS.Common.Manual', checked: v.manual !== false }
+        { key: 'manual', label: 'HEROMANCER.Settings.HPMethod.Choices.manual', checked: v.manual !== false }
       ];
     }
     if (row.type === 'advancementOrder') {

@@ -9,6 +9,13 @@
   animation: hm-level-up-pulse 1.6s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .hm-sheet-level-up-button.is-glowing {
+    animation: none;
+    box-shadow: 0 0 0.5rem 0.125rem color-mix(in srgb, var(--hero-mancer-warn) 85%, transparent);
+  }
+}
+
 @keyframes hm-level-up-pulse {
   0%,
   100% {

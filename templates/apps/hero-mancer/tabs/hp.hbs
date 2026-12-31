@@ -23,8 +23,9 @@
           <strong>+{{overallBonus}}</strong>
         </span>
       {{/if}}
-      <span class="hm-hp-summary-chip hm-hp-summary-total" data-hp-total>
-        <span class="hm-hp-summary-label">{{localize 'HEROMANCER.App.HP.total'}}</span>
+      <span class="hm-hp-summary-chip hm-hp-summary-total" data-hp-total {{#if isManualMax}}data-tooltip
+        aria-label="{{localize 'DND5E.HitPointsOverrideHint'}}"{{/if}}>
+        <span class="hm-hp-summary-label">{{localize (ifThen isManualMax 'DND5E.HitPointsOverride' 'HEROMANCER.App.HP.total')}}</span>
         <strong>{{total}}</strong>
       </span>
       {{#if hitDieGroups.length}}

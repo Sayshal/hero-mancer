@@ -1,6 +1,5 @@
 import { computeAsiBonus } from '../domain/advancement-chooser.mjs';
 import { readAdvancementDraft } from '../domain/advancement-draft.mjs';
-import { getShopItem } from '../domain/equipment-shop.mjs';
 import { parseHitDie } from '../domain/hp-tab.mjs';
 
 /** Default character icon used when no portrait/token art is set. */
@@ -15,6 +14,7 @@ export const DEFAULT_PALETTE = { primary: '#c8a878', secondary: '#5a4830' };
  * @param {object} shared Wizard `#shared` (classDoc/effectiveLevel/identityContext/rosterDocs).
  * @param {object} [extras] Extra context cached by the wizard.
  * @param {?object} [extras.shopContext] Last-built equipment shop context.
+ * @param {Array<{uuid:string}>} [extras.equipmentPicks] Items picked on the equipment tab.
  * @param {?object} [extras.actor] Level-up target actor.
  * @param {'creation'|'level_up'} [extras.mode] Wizard mode.
  * @returns {Promise<object>} HUD snapshot.
@@ -46,9 +46,10 @@ export async function buildHudSnapshot(wizardElement, shared = {}, extras = {}) 
       });
   const abilities = applyAsiBonus(baseAbilities, asiBonus);
   const hp = computeHp({ wizardElement, classes, conScore: abilities.con, actor });
-  const ac = computeAc({ wizardElement, classDoc: primary?.classDoc, abilities });
+  const ac = actor ? readActorAc(actor) : await computeAc({ equipmentPicks: extras.equipmentPicks, classDoc: primary?.classDoc, abilities });
   const currency = readCurrency(wizardElement, extras.shopContext);
   const stats = computeStats({ classDoc: primary?.classDoc, speciesDoc, abilities, effectiveLevel: totalLevel || effectiveLevel });
+  if (actor) applyActorStats(stats, actor);
   const portraitImg = start.characterArt?.trim() || actor?.img || DEFAULT_PORTRAIT;
   const explicitToken = start.tokenArt?.trim();
   const tokenImg = explicitToken || (start.linkTokenArt ? portraitImg : null) || actor?.prototypeToken?.texture?.src || DEFAULT_PORTRAIT;
@@ -74,7 +75,7 @@ export async function buildHudSnapshot(wizardElement, shared = {}, extras = {}) 
  * Compute derived secondary stats (initiative, speed, prof bonus, hit die, saves, senses).
  * @param {object} args Inputs.
  * @param {?object} args.classDoc Class doc.
- * @param {?object} args.speciesDoc Species doc.
+ * @param {?object} [args.speciesDoc] Species doc.
  * @param {Object<string, number>} args.abilities Ability score map.
  * @param {number} args.effectiveLevel Character level.
  * @returns {object} Stats payload.
@@ -83,12 +84,13 @@ function computeStats({ classDoc, speciesDoc, abilities, effectiveLevel }) {
   const dexMod = Math.floor(((abilities.dex ?? 10) - 10) / 2);
   const profBonus = dnd5e.documents.Proficiency.calculateMod(effectiveLevel);
   const initiative = dexMod;
-  const speed = speciesDoc?.system?.movement?.walk ?? null;
-  const speedUnits = speciesDoc?.system?.movement?.units || 'ft';
+  const movement = speciesDoc?.system?.movement;
+  const speed = Number(movement?.speeds?.walk ?? movement?.walk);
+  const speedUnits = movement?.units || 'ft';
   const die = parseHitDie(classDoc);
   const saveKeys = readSavesFromAdvancement(classDoc);
   const saves = saveKeys.length ? saveKeys.map((k) => k.toUpperCase()).join(', ') : null;
-  const senses = collectSenses(speciesDoc);
+  const senses = collectSenses(speciesDoc?.system?.senses);
   const abilityKeys = Object.keys(CONFIG.DND5E?.abilities ?? {});
   const abilitiesPicked = Object.values(abilities).some((v) => v !== 10 && v !== 0);
   const abilityRows = abilitiesPicked
@@ -108,6 +110,24 @@ function computeStats({ classDoc, speciesDoc, abilities, effectiveLevel }) {
     senses,
     abilities: abilityRows
   };
+}
+
+/**
+ * Replace the item-derived initiative, speed, saves and senses with the actor's prepared values.
+ * @param {object} stats Stats payload from `computeStats`, mutated.
+ * @param {Actor} actor Source actor.
+ * @returns {void}
+ */
+function applyActorStats(stats, actor) {
+  const { init, movement, senses } = actor.system.attributes;
+  const walk = Number(movement.speeds.walk) || 0;
+  const saves = Object.entries(actor.system.abilities)
+    .filter(([, ability]) => ability.proficient)
+    .map(([key]) => key.toUpperCase());
+  stats.initiative = formatMod(init.total);
+  stats.speed = walk > 0 ? `${walk} ${movement.units || 'ft'}` : null;
+  stats.saves = saves.length ? saves.join(', ') : null;
+  stats.senses = collectSenses(senses);
 }
 
 /**
@@ -138,11 +158,10 @@ function readSavesFromAdvancement(classDoc) {
 
 /**
  * Build a "Darkvision 60 ft, Tremorsense 30 ft" style sense summary.
- * @param {?object} speciesDoc Species doc.
- * @returns {?string} Summary, or null when species has no senses.
+ * @param {?object} senses Senses data from a species or actor.
+ * @returns {?string} Summary, or null when there are no senses.
  */
-function collectSenses(speciesDoc) {
-  const senses = speciesDoc?.system?.senses;
+function collectSenses(senses) {
   if (!senses) return null;
   const cfg = CONFIG.DND5E?.senses ?? {};
   const ranges = senses.ranges ?? senses;
@@ -168,9 +187,8 @@ export function buildHudSnapshotFromActor(actor) {
   const primary = classes[0] ?? null;
   const abilities = {};
   for (const [k, v] of Object.entries(actor.system.abilities)) abilities[k] = Number(v?.value) || 10;
-  const stats = computeStats({ classDoc: primary?.classDoc, speciesDoc: identity.species, abilities, effectiveLevel: totalLevel || 1 });
-  const init = Number(actor.system.attributes.init?.mod);
-  if (Number.isFinite(init)) stats.initiative = formatMod(init);
+  const stats = computeStats({ classDoc: primary?.classDoc, abilities, effectiveLevel: totalLevel || 1 });
+  applyActorStats(stats, actor);
   const prof = Number(actor.system.attributes.prof);
   if (Number.isFinite(prof)) stats.profBonus = formatMod(prof);
   return {
@@ -466,7 +484,7 @@ function readAbilities(root, actor) {
 }
 
 /**
- * Compute current/max HP. Level-up reads the live actor; creation reads the HP tab's rendered total so the HUD always matches the tab.
+ * Compute current/max HP. Level-up reads the live actor's current HP and any manually set maximum; everything else reads the HP tab's rendered total so the HUD always matches the tab.
  * @param {object} args Inputs.
  * @param {HTMLElement} args.wizardElement Wizard root.
  * @param {?object} args.actor Level-up actor (null in creation).
@@ -474,26 +492,25 @@ function readAbilities(root, actor) {
  */
 function computeHp({ wizardElement, actor }) {
   const total = Number(wizardElement?.querySelector('[data-hp-total] strong')?.textContent) || 0;
-  if (actor) {
-    const max = total > 0 ? total : Number(actor.system?.attributes?.hp?.max) || 0;
-    return { current: Number(actor.system?.attributes?.hp?.value) || 0, max, available: max > 0 };
-  }
-  return { current: total, max: total, available: total > 0 };
+  if (!actor) return { current: total, max: total, available: total > 0 };
+  const hp = readActorHp(actor);
+  if (actor._source.system.attributes.hp.max !== null || total <= 0) return hp;
+  return { ...hp, max: total, available: true };
 }
 
 /**
- * Compute AC via lean own-calc (base 10 + Dex, plus armor/shield from cart, plus barb/monk unarmored defense).
+ * Compute creation-mode AC via lean own-calc (base 10 + Dex, plus picked armor/shield, plus barb/monk unarmored defense).
  * @param {object} args Inputs.
- * @param {HTMLElement} args.wizardElement Wizard root.
+ * @param {Array<{uuid:string}>} [args.equipmentPicks] Items picked on the equipment tab.
  * @param {?object} args.classDoc Class doc.
  * @param {Object<string, number>} args.abilities Ability score map.
- * @returns {{value:?number, source:string}} AC snapshot.
+ * @returns {Promise<{value:?number, source:string}>} AC snapshot.
  */
-function computeAc({ wizardElement, classDoc, abilities }) {
+async function computeAc({ equipmentPicks = [], classDoc, abilities }) {
   const dexMod = Math.floor(((abilities.dex ?? 10) - 10) / 2);
   const conMod = Math.floor(((abilities.con ?? 10) - 10) / 2);
   const wisMod = Math.floor(((abilities.wis ?? 10) - 10) / 2);
-  const { body, shield } = scanCartForArmor(wizardElement);
+  const { body, shield } = await findPickedArmor(equipmentPicks);
   const classId = classDoc?.system?.identifier;
   const abilitiesPicked = Object.values(abilities).some((v) => v !== 10 && v !== 0);
   if (!classDoc && !body && !shield && !abilitiesPicked) return { value: null, source: 'unknown' };
@@ -508,48 +525,20 @@ function computeAc({ wizardElement, classDoc, abilities }) {
 }
 
 /**
- * Walk the shop cart hidden inputs + grant tile selections, return any armor + shield picked.
- * @param {HTMLElement} root Wizard root.
- * @returns {{body: ?{value:number, dex:?number}, shield: boolean}} Armor picks.
+ * Find the best body armor and any shield among the picked items.
+ * @param {Array<{uuid:string}>} picks Items picked on the equipment tab.
+ * @returns {Promise<{body: ?{value:number, dex:?number}, shield: boolean}>} Armor picks.
  */
-function scanCartForArmor(root) {
-  const uuids = new Set();
-  for (const input of root.querySelectorAll('input[name^="equipment.shop.cart."]')) {
-    const v = Number(input.value);
-    if (v > 0) uuids.add(input.name.slice('equipment.shop.cart.'.length));
-  }
-  for (const tg of root.querySelectorAll('[data-equipment-tile-group]')) {
-    const v = tg.dataset.value;
-    if (!v) continue;
-    for (const piece of v.split(',')) if (piece && !piece.includes(':')) uuids.add(piece);
-  }
-  for (const inp of root.querySelectorAll('[data-tab="equipment"] input[type="hidden"][data-and-picker]')) {
-    const v = inp.value;
-    if (v && !v.includes(':')) uuids.add(v);
-  }
-  const bodyTypes = new Set(Object.keys(CONFIG.DND5E?.armorTypes ?? {}).filter((t) => t !== 'shield' && t !== 'natural'));
+async function findPickedArmor(picks) {
+  const uuids = [...new Set(picks.map((pick) => pick.uuid))];
+  const items = await Promise.all(uuids.map((uuid) => fromUuid(uuid)));
   let body = null;
   let shield = false;
-  for (const uuid of uuids) {
-    let doc = getShopItem(uuid);
-    if (!doc) {
-      try {
-        doc = fromUuidSync(uuid);
-      } catch {
-        doc = null;
-      }
-    }
-    if (!doc) continue;
-    const armor = doc.system?.armor;
-    if (!armor) continue;
-    if (armor.type === 'shield') {
-      shield = true;
-      continue;
-    }
-    if (bodyTypes.has(armor.type)) {
-      const value = Number(armor.value) || 0;
-      if (!body || value > body.value) body = { value, dex: armor.dex ?? null };
-    }
+  for (const item of items) {
+    if (!item?.isArmor) continue;
+    const { armor, type } = item.system;
+    if (type.value === 'shield') shield = true;
+    else if (type.value !== 'natural' && (!body || armor.value > body.value)) body = armor;
   }
   return { body, shield };
 }

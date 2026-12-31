@@ -4,12 +4,15 @@ import { MODULE } from '../constants.mjs';
 import * as savedOptions from './saved-options.mjs';
 
 /**
- * Subscribe submitter-side rejection dialog + floating banner to the public approval hooks.
+ * Subscribe submitter-side rejection dialog + floating banner to the public approval hooks; the banner is removed when a wizard closes.
  * @returns {void}
  */
 export function registerRejectionHandler() {
   Hooks.on(MODULE.HOOKS.APPROVAL_REJECTED, onRejected);
   Hooks.on(MODULE.HOOKS.WIZARD_OPENED, mountBannerIfPending);
+  Hooks.on('closeApplicationV2', (app) => {
+    if (app instanceof HeroMancer) document.querySelector('.hm-rejection-banner')?.remove();
+  });
 }
 
 /**
@@ -83,7 +86,6 @@ async function mountBannerIfPending() {
   });
   banner.querySelector('.hm-banner-dismiss').addEventListener('click', dismissBanner);
   document.body.appendChild(banner);
-  Hooks.once('closeHeroMancer', () => banner.remove());
 }
 
 /**

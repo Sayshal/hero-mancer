@@ -29,8 +29,20 @@ export function registerHooks() {
   Hooks.on('updateUser', (user, changes) => {
     if (user.id === game.user.id && 'character' in changes) refreshLaunchGlow();
   });
+  for (const hook of ['updateActor', 'createItem', 'updateItem', 'deleteItem', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, refreshLevelUpPanel);
   Hooks.on('renderChatMessageHTML', wireSpellHandoffButton);
   Hooks.on('getUserContextOptions', (_app, options) => options.push(viewDraftContextOption()));
+}
+
+/**
+ * Refresh the side panel of an open level-up wizard when its actor, or an item or effect on it, changes.
+ * @param {Document} document Changed document.
+ * @returns {void}
+ */
+function refreshLevelUpPanel(document) {
+  const actor = document.documentName === 'Actor' ? document : document.actor;
+  if (!actor) return;
+  for (const app of foundry.applications.instances.values()) if (app instanceof HeroMancer && app.actor === actor) app.refreshHud();
 }
 
 /**
@@ -104,7 +116,7 @@ function injectSidebarButton(element) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.dataset.hmLaunch = '';
-  btn.classList.add('hm-launch-button');
+  btn.classList.add('hero-mancer', 'hm-launch-button');
   btn.classList.toggle('is-glowing', !game.user.character);
   btn.setAttribute('data-tooltip', '');
   btn.setAttribute('aria-label', _loc('HEROMANCER.App.Launch.ShortLabel'));
@@ -133,6 +145,7 @@ function injectCreateActorButton(element) {
   const charLi = list.querySelector('li:has(input[value="character"])');
   const li = document.createElement('li');
   li.dataset.hmLaunch = '';
+  li.classList.add('hero-mancer');
   if (!game.user.isGM) li.classList.add('hm-launch-feature');
   li.innerHTML = Handlebars.partials.hmCreateActorLaunchOption({});
   if (replaceMode && charLi) {

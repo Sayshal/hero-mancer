@@ -4,7 +4,7 @@
  */
 export function showWizardSplash() {
   const overlay = document.createElement('div');
-  overlay.className = 'hm-wizard-splash';
+  overlay.className = 'hero-mancer hm-wizard-splash';
   overlay.innerHTML = Handlebars.partials.hmWizardSplash({});
   document.body.appendChild(overlay);
   const fill = overlay.querySelector('[data-splash-fill]');

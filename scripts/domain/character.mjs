@@ -82,7 +82,7 @@ export async function createCharacter({ payload, wizardElement = null, originalP
       const classItem = clone.items.get(itemId);
       if (!classItem) throw new Error(`class item insert failed on clone for slot ${slot.slotId}`);
       await applySubclassFromIdentity(classItem, slot.subclassUuid, slot.level);
-      await applyHitPointsAcrossLevels(classItem, slot.level, hpDraft, slot.slotId);
+      applyHitPointsAcrossLevels(classItem, slot.level, hpDraft, slot.slotId);
     }
     const classLevelByItemId = Object.fromEntries([...classItemIdsBySlot.values()].map((id, idx) => [id, resolvedRoster[idx].level]));
     const autoProcessed = new Set();
@@ -322,7 +322,7 @@ export async function applySubclassFromIdentity(classItem, subclassUuid, effecti
 }
 
 /** @type {Set<string>} Advancement types whose grants/values dnd5e can populate from configuration alone (no user data). */
-const AUTO_APPLY_TYPES = new Set(['ItemGrant', 'Size', 'Trait', 'ScaleValue', 'ModifyItem']);
+const AUTO_APPLY_TYPES = new Set(['ItemGrant', 'Size', 'Trait', 'ModifyItem']);
 
 /**
  * Whether an advancement is a fixed-value Ability Score Improvement (preset bonuses, no player choice). dnd5e fills these from `configuration.fixed` on an `initial` apply, so they belong on the auto path.
@@ -334,23 +334,25 @@ export function isFixedAsi(adv) {
 }
 
 /**
- * Apply the HP advancement on a class item across every level up to its class level, using the per-slot HP-tab draft rolls.
+ * Write the HP advancement value for every level up to the class level in one update, using the per-slot HP-tab draft rolls.
  * @param {Item} classItem Embedded class item (on the clone).
  * @param {number} classLevel Class level for this item (1-20).
  * @param {{rolls: Object<string, Object<string|number, string|number>>}} hpDraft HP-tab draft keyed by slotId then level.
  * @param {string} slotId Identity-roster slot id; selects the per-class roll bucket.
- * @returns {Promise<void>}
+ * @returns {void}
  */
-async function applyHitPointsAcrossLevels(classItem, classLevel, hpDraft, slotId) {
+function applyHitPointsAcrossLevels(classItem, classLevel, hpDraft, slotId) {
   const hpAdv = Object.values(classItem.advancement?.byId ?? {}).find((a) => a.constructor?.typeName === 'HitPoints');
   if (!hpAdv) return;
   const rolls = hpDraft?.rolls?.[slotId] ?? {};
+  const values = {};
   for (let level = 1; level <= classLevel; level++) {
-    const raw = rolls[level] ?? rolls[String(level)];
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value <= 0) continue;
-    await applyAdvancement(classItem.actor, hpAdv, level, { [level]: hpAdvancementValue(hpAdv, value, hpDraft.method, level) });
+    const value = Number(rolls[level]);
+    if (Number.isFinite(value) && value > 0) values[level] = hpAdvancementValue(hpAdv, value, hpDraft.method, level);
   }
+  if (foundry.utils.isEmpty(values)) return;
+  hpAdv.updateSource({ value: values });
+  classItem.actor.reset();
 }
 
 /**

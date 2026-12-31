@@ -13,7 +13,7 @@
         id="{{../id}}-tile-{{tIdx}}" role="{{#if (eq ../mode 'check')}}button{{else}}radio{{/if}}" data-equipment-tile
         data-value="{{tile.value}}" data-type="{{tile.type}}" {{#if tile.uuid}} data-item-tooltip
         data-uuid="{{tile.uuid}}" {{else if tile.tooltipHtml}} data-tooltip="{{tile.tooltipHtml}}"
-        data-tooltip-class="hm-bundle-tip-frame" data-tooltip-direction="LEFT" {{/if}} {{#if tile.picker}}
+        data-tooltip-class="hero-mancer hm-bundle-tip-frame" data-tooltip-direction="LEFT" {{/if}} {{#if tile.picker}}
         data-picker-trigger data-picker-name="{{tile.picker.name}}" data-picker-label="{{tile.picker.label}}"
         data-picker-options="{{tile.picker.optionsJson}}" {{#if tile.picker.max}}data-picker-max="{{tile.picker.max}}"
         {{/if}} {{/if}} {{#if tile.multiSection}} data-picker-trigger data-picker-label="{{tile.label}}"

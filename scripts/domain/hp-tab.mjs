@@ -129,9 +129,10 @@ function abilityMod(score) {
  * @param {object} [args.rerollPolicy] Reroll gating policy (`{allowRerolls?, maxRerollAttempts?}`).
  * @param {boolean} [args.l1MaxDie] When true (RAW), the primary class's level 1 is locked to max die regardless of method.
  * @param {{level: number, overall: number}} [args.hpBonus] Per-level and flat max-HP bonuses from `computeHpBonus`.
+ * @param {?number} [args.manualMax] Manually set maximum on the level-up actor, which replaces the summed total.
  * @returns {object} Render context with `cards` + header data.
  */
-export function buildHpContext({ draft = {}, roster = [], conScore, mode = 'creation', rerollPolicy = {}, l1MaxDie = true, hpBonus = { level: 0, overall: 0 } }) {
+export function buildHpContext({ draft = {}, roster = [], conScore, mode = 'creation', rerollPolicy = {}, l1MaxDie = true, hpBonus = { level: 0, overall: 0 }, manualMax = null }) {
   const allowed = game.settings.get(MODULE.ID, MODULE.SETTINGS.ALLOWED_HP_METHODS) ?? { average: true, max: true, manual: true };
   const enabledMethods = HP_METHODS.filter((m) => allowed[m] !== false);
   const method = enabledMethods.includes(draft.method) ? draft.method : (enabledMethods[0] ?? 'average');
@@ -184,7 +185,22 @@ export function buildHpContext({ draft = {}, roster = [], conScore, mode = 'crea
   const available = cards.length > 0;
   const cols = cards.length > 16 ? 5 : Math.min(4, Math.max(1, cards.length));
   const methodOptions = enabledMethods.map((m) => ({ value: m, label: _loc(`HEROMANCER.Settings.HPMethod.Choices.${m}`), active: m === method }));
-  return { available, cards, total, conMod, overallBonus: hpBonus.overall, method, methodOptions, isManual: method === 'manual', allFilled, mode, perClassChips, hitDieGroups, gridCols: cols };
+  return {
+    available,
+    cards,
+    total: manualMax ?? total,
+    isManualMax: manualMax !== null,
+    conMod,
+    overallBonus: hpBonus.overall,
+    method,
+    methodOptions,
+    isManual: method === 'manual',
+    allFilled,
+    mode,
+    perClassChips,
+    hitDieGroups,
+    gridCols: cols
+  };
 }
 
 /**

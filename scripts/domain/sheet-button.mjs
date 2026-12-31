@@ -82,7 +82,7 @@ function makeButton(spec, { aria, tooltip, icon, onClick, glow, text }) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.dataset.hmLevelUp = '';
-  btn.classList.add('hm-sheet-level-up-button', ...spec.buttonClasses);
+  btn.classList.add('hero-mancer', 'hm-sheet-level-up-button', ...spec.buttonClasses);
   const label = _loc(aria);
   btn.setAttribute('aria-label', label);
   btn.dataset.tooltip = _loc(tooltip);
